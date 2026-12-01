@@ -1,21 +1,51 @@
-import { Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { sections } from './core/access';
+import { SESSION_API } from './core/api/session';
 
 @Component({
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
   selector: 'app-root',
   template: `
-    <header class="border-b border-line bg-white">
-      <div class="mx-auto flex max-w-6xl items-center px-5 py-4 sm:px-8">
-        <span class="font-heading text-xl font-bold text-accent">Schooled</span>
+    @if (session(); as user) {
+      <div class="workspace">
+        <aside [class.open]="menuOpen()">
+          <div class="brand"><span aria-hidden="true">S</span><div>Schooled<small>{{ user.schoolName }}</small></div></div>
+          <nav aria-label="Modules">
+            @for (item of navigation(); track item.path) {
+              <a [routerLink]="['/', item.path]" routerLinkActive="selected" ariaCurrentWhenActive="page" (click)="menuOpen.set(false)">
+                <span aria-hidden="true">{{ item.icon }}</span>{{ item.title }}
+              </a>
+            }
+          </nav>
+        </aside>
+        <div class="workspace-body">
+          <header class="topbar">
+            <button class="menu" type="button" [attr.aria-expanded]="menuOpen()" (click)="menuOpen.update(open => !open)">Menu</button>
+            <span>{{ user.schoolName }}</span>
+            <button type="button" (click)="logout()">Sign out</button>
+          </header>
+          <main class="page"><router-outlet /></main>
+        </div>
       </div>
-    </header>
-    <main class="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
-      <section class="rounded-2xl border border-line bg-white p-6 sm:p-10">
-        <h1 class="font-heading text-3xl font-bold sm:text-5xl">School Management System</h1>
-      </section>
-      <router-outlet />
-    </main>
+    } @else {
+      <main class="public"><router-outlet /></main>
+    }
   `,
 })
-export class App {}
+export class App {
+  private readonly api = inject(SESSION_API);
+  private readonly router = inject(Router);
+  protected readonly session = this.api.current;
+  protected readonly menuOpen = signal(false);
+  protected readonly navigation = computed(() => {
+    const user = this.session();
+    return user ? sections.filter(item => item.roles.some(role => role === user.role)) : [];
+  });
+
+  protected logout(): void {
+    this.menuOpen.set(false);
+    this.api.logout();
+    void this.router.navigate(['/login']);
+  }
+}
