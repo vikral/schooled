@@ -63,6 +63,21 @@ button:disabled { cursor: wait; opacity: .65; }
 .paid, .due { border-radius: 999px; padding: 4px 9px; font-size: .875rem; }
 .paid { color: var(--color-paid); background: var(--color-paid-bg); }
 .due { color: var(--color-due); background: var(--color-due-bg); }
+.directory-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 16px; }
+.directory-filters label { display: grid; gap: 5px; }
+.directory-filters select { min-height: 44px; border: 1px solid var(--color-line); border-radius: 8px; padding: 0 8px; }
+.table-scroll { overflow-x: auto; }
+.directory-table { min-width: 440px; width: 100%; border-collapse: collapse; text-align: left; }
+.directory-table th, .directory-table td { border-bottom: 1px solid var(--color-line); padding: 4px 10px; }
+.directory-table thead th { padding-block: 12px; background: var(--color-canvas); }
+.pagination { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-top: 16px; }
+.admission-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--color-line); padding: 10px 0; }
+.enrollment { margin-top: 16px; }
+.directory-actions { display: flex; flex-wrap: wrap; gap: 16px; }
+.page input[type=file] { max-width: 100%; }
+.profile-sections { display: grid; gap: 16px; margin-top: 20px; }
+.profile-sections section { border-top: 1px solid var(--color-line); padding-top: 16px; }
+.profile-sections h2 { font: 700 1.2rem var(--font-heading); }
 :focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
 @media (max-width: 720px) {
   .workspace { display: block; }
