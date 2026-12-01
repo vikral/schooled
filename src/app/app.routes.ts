@@ -10,7 +10,9 @@ export const routes: Routes = [
   { path: 'forgot-password', loadComponent: auth, data: { mode: 'forgot' } },
   { path: 'reset-password', loadComponent: auth, data: { mode: 'reset' } },
   ...sections.map(item => ({
-    path: item.path, loadComponent: workspace, canActivate: [allowRoles(item.roles)],
+    path: item.path,
+    loadComponent: item.path === 'dashboard' ? () => import('./features/dashboard/dashboard').then(m => m.Dashboard) : workspace,
+    canActivate: [allowRoles(item.roles)],
     data: { title: item.title },
   })),
   { path: 'access-denied', loadComponent: workspace, data: { title: 'Access denied', message: 'Your role cannot open this page.' } },

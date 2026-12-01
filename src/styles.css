@@ -48,6 +48,21 @@ button:disabled { cursor: wait; opacity: .65; }
 .demo button { margin: 8px 6px 0 0; text-transform: capitalize; }
 .error { color: var(--color-overdue); }
 .menu { display: none; }
+.dashboard-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
+.dashboard-heading p, .metrics h2 { color: #555c72; }
+.dashboard-heading h1 { font: 700 clamp(1.7rem, 4vw, 2.5rem) var(--font-heading); }
+.dashboard-heading select { min-height: 44px; background: white; border: 1px solid var(--color-line); border-radius: 8px; padding: 0 10px; }
+.metrics, .dashboard-detail { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr)); }
+.metrics strong { display: block; font: 700 1.8rem var(--font-heading); margin-top: 12px; }
+.dashboard-detail { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); margin-top: 16px; }
+.dashboard-detail h2 { font: 700 1.2rem var(--font-heading); }
+.collection, .activity { display: grid; gap: 12px; margin-top: 16px; }
+.collection li, .activity li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.activity li { grid-template-columns: minmax(0, 1fr) auto auto; }
+.collection progress { width: 100%; accent-color: var(--color-accent); }
+.paid, .due { border-radius: 999px; padding: 4px 9px; font-size: .875rem; }
+.paid { color: var(--color-paid); background: var(--color-paid-bg); }
+.due { color: var(--color-due); background: var(--color-due-bg); }
 :focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
 @media (max-width: 720px) {
   .workspace { display: block; }
