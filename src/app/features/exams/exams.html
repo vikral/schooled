@@ -1,0 +1,199 @@
+<div class="exams">
+  <header class="exam-heading no-print">
+    <p>Academic records</p><h1>{{ role === 'parent' ? 'Report cards' : 'Exams and report cards' }}</h1>
+  </header>
+  @if (views.length > 1) {
+    <nav class="exam-tabs no-print" aria-label="Exam screens">
+      @for (item of views; track item.id) {
+        <button type="button" [attr.aria-pressed]="view() === item.id" [disabled]="busy()" (click)="switchView(item.id)">{{ item.label }}</button>
+      }
+    </nav>
+  }
+  @if (error()) {
+    <aside class="exam-alert no-print" role="alert">
+      <span>{{ error() }}</span>
+      @if (!setup()) { <button type="button" (click)="initialize()">Retry</button> }
+      @else if (!examForm && !schemeForm && !publishing && view() !== 'marks') { <button type="button" (click)="changePage(page())">Retry</button> }
+    </aside>
+  }
+  @if (notice()) { <p class="exam-success no-print" role="status">{{ notice() }}</p> }
+  @if (busy()) { <p class="surface no-print" role="status">Loading exams…</p> }
+
+  @if (setup(); as config) {
+    @switch (view()) {
+      @case ('exams') {
+        <section class="surface no-print">
+          <div class="exam-row"><h2>Exams</h2><button class="primary" type="button" [disabled]="busy()" (click)="startExam()">New exam</button></div>
+          @if (examList(); as result) {
+            @if (!result.items.length && !busy()) { <p>No exams are configured.</p> }
+            <ul class="exam-list">
+              @for (exam of result.items; track exam.id) {
+                <li>
+                  <div><strong>{{ exam.name }}</strong><p>{{ exam.status | titlecase }}</p></div>
+                  @if (exam.status !== 'published') { <button type="button" [disabled]="busy()" (click)="startExam(exam)">Edit</button> }
+                </li>
+              }
+            </ul>
+            @if (result.pagination.total > pageSize) {
+              <app-pagination [page]="page()" [pageSize]="pageSize" [total]="result.pagination.total" (changePage)="changePage($event)" />
+            }
+          }
+        </section>
+        @if (examForm; as form) {
+          <section class="surface no-print">
+            <h2>{{ form.id ? 'Edit exam' : 'New exam' }}</h2>
+            <form class="exam-form" (ngSubmit)="saveExam()">
+              <label>Exam name<input name="examName" [(ngModel)]="form.name" required maxlength="80"></label>
+              <label>Academic year<select name="year" [(ngModel)]="form.yearId">
+                @for (year of config.years; track year.id) { <option [value]="year.id">{{ year.name }}</option> }
+              </select></label>
+              <label>Status<select name="examStatus" [(ngModel)]="form.status">
+                <option value="draft">Draft</option><option value="open">Open for marks</option><option value="closed">Closed</option>
+              </select></label>
+              <button class="primary" type="submit" [disabled]="busy()">Save exam</button>
+              <button type="button" (click)="examForm = null">Cancel</button>
+            </form>
+          </section>
+        }
+      }
+      @case ('schemes') {
+        <section class="surface no-print">
+          <div class="exam-row"><h2>Grading schemes</h2><button class="primary" type="button" [disabled]="busy()" (click)="startScheme()">New scheme</button></div>
+          @if (schemeList(); as result) {
+            @if (!result.items.length && !busy()) { <p>No grading schemes are configured.</p> }
+            <ul class="exam-list">
+              @for (scheme of result.items; track scheme.id) {
+                <li><div><strong>{{ scheme.name }}</strong><p>{{ scheme.bands.length }} grade bands</p></div>
+                  <button type="button" [disabled]="busy()" (click)="startScheme(scheme)">Edit</button></li>
+              }
+            </ul>
+            @if (result.pagination.total > pageSize) {
+              <app-pagination [page]="page()" [pageSize]="pageSize" [total]="result.pagination.total" (changePage)="changePage($event)" />
+            }
+          }
+        </section>
+        @if (schemeForm; as form) {
+          <section class="surface no-print">
+            <h2>{{ form.id ? 'Edit grading scheme' : 'New grading scheme' }}</h2>
+            <form class="scheme-form" (ngSubmit)="saveScheme()">
+              <label>Scheme name<input name="schemeName" [(ngModel)]="form.name" required></label>
+              <p>Use adjacent percentage boundaries from 0 to 100. A shared boundary belongs to the higher grade.</p>
+              @for (band of form.bands; track band) {
+                <div class="exam-form grade-band">
+                  <label>Grade<input [name]="'grade' + $index" [(ngModel)]="band.label" required></label>
+                  <label>Minimum %<input [name]="'minimum' + $index" type="number" min="0" max="100" [(ngModel)]="band.minimum" required></label>
+                  <label>Maximum %<input [name]="'maximum' + $index" type="number" min="0" max="100" [(ngModel)]="band.maximum" required></label>
+                  <button type="button" [disabled]="form.bands.length < 2" (click)="removeBand($index)">Remove</button>
+                </div>
+              }
+              <div class="exam-form"><button type="button" (click)="addBand()">Add grade band</button>
+                <button class="primary" type="submit" [disabled]="busy()">Save scheme</button>
+                <button type="button" (click)="schemeForm = null">Cancel</button></div>
+            </form>
+          </section>
+        }
+      }
+      @case ('marks') {
+        <section class="surface no-print">
+          <div class="exam-row"><h2>Marks entry</h2></div>
+          <div class="exam-form">
+            <label>Exam<select #exam [value]="examId()" [disabled]="busy()" (change)="examId.set(exam.value); filtersChanged()">
+              @for (item of availableExams(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+            </select></label>
+            <label>Section<select [ngModel]="sectionId" [disabled]="busy()" (ngModelChange)="sectionId = $event; filtersChanged()">
+              @for (section of config.sections; track section.id) { <option [value]="section.id">{{ section.name }}</option> }
+            </select></label>
+            <label>Subject<select [ngModel]="subjectId" [disabled]="busy()" (ngModelChange)="subjectId = $event; filtersChanged()">
+              @for (subject of subjects(); track subject.id) { <option [value]="subject.id">{{ subject.name }}</option> }
+            </select></label>
+          </div>
+          @if (marks(); as result) {
+            @if (result.items.length) {
+              <ul class="exam-list">
+                @for (mark of result.items; track mark.id) {
+                  <li class="mark-row">
+                    <strong>{{ mark.studentName }}</strong>
+                    <label>Score / {{ mark.maximum }}
+                      <input type="number" min="0" [max]="mark.maximum" [ngModel]="mark.score" [disabled]="mark.absent || activeExam()?.status !== 'open' || busy()" (ngModelChange)="updateScore(mark, $event)">
+                    </label>
+                    <label class="absence"><input type="checkbox" [ngModel]="mark.absent" [disabled]="activeExam()?.status !== 'open' || busy()" (ngModelChange)="updateAbsent(mark, $event)">Absent</label>
+                  </li>
+                }
+              </ul>
+              @if (activeExam()?.status === 'open') {
+                <button class="primary" type="button" [disabled]="busy()" (click)="saveMarks()">Save marks</button>
+              } @else { <p>This exam is closed for marks entry.</p> }
+              @if (result.pagination.total > pageSize) {
+                <app-pagination [page]="page()" [pageSize]="pageSize" [total]="result.pagination.total" (changePage)="changePage($event)" />
+              }
+            } @else if (!busy()) { <p>No student is assigned to this selection.</p> }
+          } @else if (!busy()) { <p>Choose an exam, section and subject to open a marks roster.</p> }
+          @if (error()) { <button type="button" [disabled]="busy()" (click)="changePage(page())">Reload roster</button> }
+        </section>
+      }
+      @case ('cards') {
+        @if (selectedCard(); as card) {
+          <div class="exam-row no-print">
+            <button type="button" (click)="selectedCard.set(null)">Back to report cards</button>
+            <button class="primary" type="button" (click)="print()">Print report card</button>
+          </div>
+          <section class="surface exam-print" aria-label="Report card">
+            <p>{{ card.schoolName }}</p><h2>{{ card.examName }} report card</h2>
+            <p>{{ card.studentName }} · {{ card.sectionName }}</p>
+            <p>Published {{ card.publishedAt | date:'mediumDate' }}</p>
+            <table class="exam-table"><caption>Subject results</caption>
+              <thead><tr><th scope="col">Subject</th><th scope="col">Score</th><th scope="col">Maximum</th></tr></thead>
+              <tbody>
+                @for (result of card.results; track result.subjectId) {
+                  <tr><th scope="row">{{ result.subjectName }}</th><td>{{ result.absent ? 'Absent' : result.score }}</td><td>{{ result.maximum }}</td></tr>
+                }
+              </tbody>
+            </table>
+            <p class="exam-grade">Overall grade <strong>{{ card.grade }}</strong></p>
+          </section>
+        } @else {
+          <section class="surface no-print">
+            <div class="exam-row"><h2>Published report cards</h2>
+              @if (role === 'admin') { <button class="primary" type="button" [disabled]="busy()" (click)="publishing = true">Publish for a section</button> }
+            </div>
+            @if (role === 'parent' && config.children.length) {
+              <label>Student<select [ngModel]="studentId" [disabled]="busy()" (ngModelChange)="studentId = $event; filtersChanged()">
+                @for (child of config.children; track child.id) { <option [value]="child.id">{{ child.name }}</option> }
+              </select></label>
+            }
+            @if (cards(); as result) {
+              @if (!result.items.length && !busy()) { <p>{{ role === 'parent' && !config.children.length ? 'No students are linked to your account.' : 'No report cards have been published for this selection.' }}</p> }
+              <ul class="exam-list">
+                @for (card of result.items; track card.id) {
+                  <li><div><strong>{{ card.studentName }}</strong><p>{{ card.examName }} · {{ card.grade }}</p></div>
+                    <button type="button" [disabled]="busy()" (click)="openCard(card.id)">View card</button></li>
+                }
+              </ul>
+              @if (result.pagination.total > pageSize) {
+                <app-pagination [page]="page()" [pageSize]="pageSize" [total]="result.pagination.total" (changePage)="changePage($event)" />
+              }
+            }
+          </section>
+          @if (publishing) {
+            <section class="surface no-print">
+              <h2>Publish section report cards</h2>
+              <form class="exam-form" (ngSubmit)="publish()">
+                <label>Exam<select #exam [value]="examId()" (change)="examId.set(exam.value)">
+                  @for (item of availableExams(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+                </select></label>
+                <label>Section<select name="section" [(ngModel)]="sectionId">
+                  @for (section of config.sections; track section.id) { <option [value]="section.id">{{ section.name }}</option> }
+                </select></label>
+                <label>Grading scheme<select name="scheme" [(ngModel)]="schemeId">
+                  @for (scheme of availableSchemes(); track scheme.id) { <option [value]="scheme.id">{{ scheme.name }}</option> }
+                </select></label>
+                <button class="primary" type="submit" [disabled]="busy() || !sectionId || !schemeId">Publish report cards</button>
+                <button type="button" (click)="publishing = false">Cancel</button>
+              </form>
+            </section>
+          }
+        }
+      }
+    }
+  }
+</div>

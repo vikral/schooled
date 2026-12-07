@@ -1,0 +1,46 @@
+:host { display: block; }
+.transport-page { width: min(100%, 1120px); margin-inline: auto; display: grid; gap: 16px; }
+.transport-heading { display: flex; align-items: end; justify-content: space-between; }
+.transport-heading p { margin: 0 0 4px; color: #5a6079; }
+.transport-heading h1 { margin: 0; font: 700 clamp(1.7rem, 3vw, 2.2rem) var(--font-heading); }
+.transport-student-picker { padding: 16px 20px; }
+.transport-student-picker label { display: grid; gap: 6px; max-width: 420px; font-weight: 600; }
+.transport-student-picker select { width: 100%; min-height: 44px; border: 1px solid var(--color-line); border-radius: 8px; padding: 0 12px; background: var(--surface-bg); color: var(--color-ink); }
+.transport-bus-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 24px; border-radius: 14px; background: var(--color-ink); color: white; }
+.transport-bus-header p, .transport-bus-header h2 { margin: 0; }
+.transport-bus-header p { color: #d9deef; font-size: .82rem; }
+.transport-bus-header h2 { margin: 4px 0; font: 700 1.65rem var(--font-heading); }
+.transport-bus-header span { color: #e3e7f2; font-size: .86rem; }
+.transport-bus-header .transport-status { flex: 0 0 auto; padding: 7px 12px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; color: white; font-weight: 700; }
+.transport-status.moving { background: #12634e; }
+.transport-status.parked, .transport-status.before-afternoon { background: #475569; }
+.transport-status.stale { background: #7c2d12; }
+.transport-status.trip-finished { background: #166534; }
+.transport-status.before-morning { background: #334155; }
+.transport-status.stopped { background: #854d0e; }
+.transport-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.transport-card { min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+.driver-avatar { width: 52px; height: 52px; flex: 0 0 52px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--color-accent), transparent 88%); color: var(--color-accent); font: 700 1.15rem var(--font-heading); }
+.driver-info { min-width: 120px; flex: 1; }
+.transport-eyebrow { margin: 0 0 3px; color: #5a6079; font-size: .78rem; font-weight: 650; }
+.driver-info h2, .pickup-card h2, .transport-map-heading h2 { margin: 0; font: 700 1.15rem var(--font-heading); }
+.driver-info p:last-child { margin: 4px 0 0; color: #535b71; font-size: .82rem; }
+.call-driver { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 14px; border-radius: 8px; background: var(--color-accent); color: white !important; font-weight: 700; text-decoration: none; }
+.attendant-info { width: 100%; display: grid; gap: 2px; padding-top: 10px; border-top: 1px solid var(--color-line); }
+.attendant-info a { color: var(--color-accent); font-size: .84rem; }
+.pickup-card { display: block; }
+.pickup-card h2 { margin-bottom: 16px; }
+.pickup-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pickup-times div { display: grid; gap: 4px; }
+.pickup-times span { color: #535b71; font-size: .82rem; }
+.no-transport h2 { margin-top: 0; font: 700 1.2rem var(--font-heading); }
+.no-transport p { margin-bottom: 0; color: #535b71; }
+@media (max-width: 760px) {
+  .transport-details { grid-template-columns: minmax(0, 1fr); }
+  .transport-bus-header { align-items: flex-start; padding: 18px; }
+}
+@media (max-width: 420px) {
+  .transport-card { padding: 18px; }
+  .pickup-times { grid-template-columns: minmax(0, 1fr); }
+  .call-driver { width: 100%; }
+}

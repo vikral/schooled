@@ -8,8 +8,13 @@ import { Pagination } from '../../shared/ui/pagination';
 @Component({
   imports: [RouterLink, FormsModule, Pagination],
   template: `
-    <a routerLink="/students">Back to students</a>
-    <section class="surface">
+    <header class="dashboard-heading">
+      <div><p><a routerLink="/students">Students</a> / Profile</p><h1>Student profile</h1></div>
+      @if (details(); as profile) {
+        <a class="collect-button" [routerLink]="['/fees']" [queryParams]="{ studentId: profile.student.id, admissionNumber: profile.student.admissionNumber }">Collect fee</a>
+      }
+    </header>
+    <section>
       @if (busy() && !details()) {
         <p role="status">Loading student…</p>
       } @else if (failed()) {
@@ -17,10 +22,34 @@ import { Pagination } from '../../shared/ui/pagination';
         <button type="button" (click)="load()">Retry</button>
       } @else if (details(); as profile) {
         @let record = profile.student;
-        <h1>{{ record.name }}</h1>
-        <dl><dt>Admission number</dt><dd>{{ record.admissionNumber }}</dd>
-          <dt>Class</dt><dd>{{ classLabel(record.classId) }}-{{ sectionLabel(record.sectionId) }}</dd>
-          <dt>Status</dt><dd>{{ record.status }}</dd></dl>
+        <article class="student-id-card">
+          <div class="id-card-top"><span class="id-school-mark">S</span><span><strong>Schooled</strong><small>STUDENT IDENTITY CARD</small></span><span class="id-year">2026–27</span></div>
+          <div class="id-card-content">
+            @if (profile.photoUrl) {
+              <img class="student-photo" [src]="profile.photoUrl" [alt]="record.name + ' student photo'">
+            } @else {
+              <div class="student-photo" role="img" [attr.aria-label]="'Photo placeholder for ' + record.name">{{ initials(record.name) }}</div>
+            }
+            <div class="id-card-name"><h2>{{ record.name }}</h2><p>{{ record.admissionNumber }}</p></div>
+            <dl class="id-card-details">
+              <div><dt>Father's name</dt><dd>{{ profile.fatherName }}</dd></div>
+              <div><dt>Class & section</dt><dd>{{ classLabel(record.classId) }}-{{ sectionLabel(record.sectionId) }}</dd></div>
+              <div><dt>Blood group</dt><dd>{{ profile.bloodGroup }}</dd></div>
+              <div><dt>Date of birth</dt><dd>{{ profile.dateOfBirth }}</dd></div>
+              <div><dt>Contact</dt><dd>{{ profile.phone }}</dd></div>
+              <div><dt>Status</dt><dd>{{ record.status }}</dd></div>
+            </dl>
+          </div>
+          <label class="id-photo-upload">Student photo
+            <input type="file" accept="image/jpeg,image/png,image/webp" [disabled]="busy()" (change)="setPhoto($event)">
+          </label>
+          <div class="id-card-footer"><span>{{ profile.address }}</span><span class="id-card-code">{{ record.admissionNumber }}</span></div>
+        </article>
+        <section class="surface profile-overview">
+          <div><span>Admission number</span><strong>{{ record.admissionNumber }}</strong></div>
+          <div><span>Class</span><strong>{{ classLabel(record.classId) }}-{{ sectionLabel(record.sectionId) }}</strong></div>
+          <div><span>Status</span><strong class="student-status">{{ record.status }}</strong></div>
+        </section>
         @if (message()) { <p role="status">{{ message() }}</p> }
         @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
         <div class="profile-sections">
@@ -73,6 +102,7 @@ export class StudentProfile {
   protected readonly grades = Array.from({ length: 12 }, (_, i) => i + 1);
   protected readonly classLabel = classLabel;
   protected readonly sectionLabel = sectionLabel;
+  protected initials(name: string): string { return name.split(' ').map(part => part[0]).slice(0, 2).join('').toUpperCase(); }
   protected guardian: Guardian = { name: '', relationship: '', phone: '' };
   protected grade = 1;
   protected section = 1;
@@ -103,6 +133,13 @@ export class StudentProfile {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (file) void this.save(() => this.api.addDocument(this.id, file), 'Document recorded.');
+    input.value = '';
+  }
+
+  protected setPhoto(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (file) void this.save(() => this.api.setPhoto(this.id, file), 'Student photo updated.');
     input.value = '';
   }
 

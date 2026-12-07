@@ -1,0 +1,33 @@
+:host { display: block; }
+.exams { display: grid; gap: 16px; }
+.exam-heading p, .exam-list p { color: #5a6079; font-size: .875rem; }
+.exam-heading h1 { font: 700 clamp(1.55rem, 4vw, 2.45rem) var(--font-heading); }
+.exams h2 { font: 700 1.25rem var(--font-heading); margin-block-end: 10px; }
+.exam-tabs, .exam-row, .exam-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.exam-row { justify-content: space-between; }
+.exam-form { align-items: end; }
+.exam-tabs button, .exams button:not(.primary) { background: var(--surface-bg); }
+.exam-tabs button[aria-pressed=true] { background: var(--color-accent); color: white; border-color: var(--color-accent); }
+.exam-list { margin-block: 12px; }
+.exam-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--color-line); padding-block: 10px; }
+.exams label { display: grid; gap: 4px; font-size: .875rem; max-width: 100%; }
+.exams input, .exams select { min-height: 44px; border: 1px solid var(--color-line); border-radius: 8px; background: var(--surface-bg); padding: 6px 10px; max-width: 100%; }
+.exam-list .mark-row { justify-content: start; }
+.mark-row strong { flex: 1 1 9rem; }
+.mark-row input[type=number] { width: 6rem; }
+.mark-row .absence { display: flex; align-items: center; gap: 6px; min-height: 44px; }
+.absence input[type=checkbox] { min-width: 24px; }
+.scheme-form { display: grid; gap: 12px; }
+.grade-band input { width: 6.75rem; }
+.exam-table { width: 100%; margin-block: 16px; border-collapse: collapse; text-align: start; }
+.exam-table :is(th, td) { border-bottom: 1px solid var(--color-line); padding: 8px; text-align: start; }
+.exam-grade strong { margin-inline-start: 8px; color: var(--color-accent); }
+.exam-alert, .exam-success { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-radius: 12px; padding: 10px 14px; background: var(--color-overdue-bg); color: var(--color-overdue); }
+.exam-success { background: var(--color-paid-bg); color: var(--color-paid); }
+@media print {
+  .no-print { display: none !important; }
+  .exam-print { border: 0; border-radius: 0; padding: 0; }
+  ::ng-deep body:has(.exam-print) .workspace > aside,
+  ::ng-deep body:has(.exam-print) .workspace .topbar { display: none !important; }
+  ::ng-deep body:has(.exam-print) .workspace { display: block; min-height: 0; background: white; }
+}

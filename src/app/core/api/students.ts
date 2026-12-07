@@ -32,12 +32,23 @@ export interface StudentApi {
   profile(id: string): Promise<StudentDetails | null>;
   setGuardian(id: string, guardian: Guardian): Promise<void>;
   allocate(id: string, grade: number, section: number): Promise<void>;
+  setPhoto(id: string, file: File): Promise<void>;
   addDocument(id: string, file: File): Promise<void>;
 }
 
 export interface Guardian { name: string; relationship: string; phone: string }
 export interface StudentDocument { id: string; filename: string; mimeType: string }
-export interface StudentDetails { student: Student; guardian?: Guardian; documents: readonly StudentDocument[] }
+export interface StudentDetails {
+  student: Student;
+  guardian?: Guardian;
+  fatherName: string;
+  bloodGroup: string;
+  dateOfBirth: string;
+  address: string;
+  phone: string;
+  photoUrl?: string;
+  documents: readonly StudentDocument[];
+}
 
 export interface ImportRecord { row: number; name: string; admissionNumber: string; grade: string; section: string }
 export interface ImportIssue { row: number; detail: string }
@@ -54,7 +65,7 @@ const uuid = (prefix: number, index: number) => `00000000-0000-4000-800${prefix}
 export const classLabel = (id: string) => Number(id.slice(-12));
 export const sectionLabel = (id: string) => ['A', 'B', 'C'][(Number(id.slice(-12)) - 1) % 3] ?? '—';
 
-function roster(schoolId: string): Student[] {
+export function roster(schoolId: string): Student[] {
   return Array.from({ length: 300 }, (_, index) => {
     const grade = Math.floor(index / 25) + 1;
     const section = (index % 25) % 3 + 1;
@@ -79,6 +90,7 @@ export class MockStudentApi implements StudentApi {
   private readonly guardians = new Map<string, Guardian>();
   private readonly documents = new Map<string, StudentDocument[]>();
   private readonly allocations = new Map<string, { classId: string; sectionId: string }>();
+  private readonly photos = new Map<string, string>();
 
   async list(query: StudentQuery): Promise<Page<Student>> {
     const students = await this.scopedRoster();
@@ -98,7 +110,20 @@ export class MockStudentApi implements StudentApi {
     const student = this.rosterFor(school).find(row => row.id === id);
     if (!student) return null;
     const key = school + '/' + id;
-    return structuredClone({ student, guardian: this.guardians.get(key), documents: this.documents.get(key) ?? [] });
+    const guardian = this.guardians.get(key);
+    const recordNumber = Number(id.slice(-12));
+    const surname = student.name.split(' ').slice(-1)[0];
+    return structuredClone({
+      student,
+      guardian,
+      fatherName: guardian?.relationship.toLowerCase() === 'father' ? guardian.name : `Rajesh ${surname}`,
+      bloodGroup: ['A+', 'B+', 'O+', 'AB+', 'A−', 'B−'][recordNumber % 6],
+      dateOfBirth: `${2012 + Math.floor((recordNumber - 1) % 12 / 3)}-${String((recordNumber % 12) + 1).padStart(2, '0')}-${String((recordNumber % 27) + 1).padStart(2, '0')}`,
+      address: 'School record · Delhi',
+      phone: guardian?.phone ?? 'Not recorded',
+      photoUrl: this.photos.get(key),
+      documents: this.documents.get(key) ?? [],
+    });
   }
 
   async setGuardian(id: string, guardian: Guardian): Promise<void> {
@@ -125,6 +150,16 @@ export class MockStudentApi implements StudentApi {
     const documents = this.documents.get(key) ?? [];
     if (documents.some(document => document.filename === file.name)) throw new Error('A document with that filename already exists.');
     this.documents.set(key, [...documents, { id: crypto.randomUUID(), filename: file.name, mimeType: file.type }]);
+  }
+
+  async setPhoto(id: string, file: File): Promise<void> {
+    const key = await this.studentKey(id);
+    if (!file.size || file.size > 5_000_000 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      throw new Error('Choose a JPEG, PNG or WebP photo under 5 MB.');
+    }
+    const previous = this.photos.get(key);
+    if (previous) URL.revokeObjectURL(previous);
+    this.photos.set(key, URL.createObjectURL(file));
   }
 
   async listAdmissions(page: number): Promise<Page<Admission>> {

@@ -1,0 +1,26 @@
+:host { display: block; }
+.attendance { display: grid; gap: 16px; }
+.mark-view { width: min(100%, 680px); margin-inline: auto; }
+.heading p, .entry p, .submit p { color: #5a6079; font-size: .875rem; }
+.heading h1 { font: 700 clamp(1.5rem, 4vw, 2.4rem) var(--font-heading); }
+.views, .filters, .summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.views button, .summary button, .student button { background: var(--surface-bg); }
+.views button.active { background: var(--color-accent); color: white; border-color: var(--color-accent); }
+.filters { align-items: end; }
+.filters label { display: grid; gap: 4px; font-size: .875rem; }
+.filters select, .filters input { min-height: 44px; border: 1px solid var(--color-line); border-radius: 8px; background: var(--surface-bg); padding: 6px 10px; max-width: 100%; }
+.summary span, .status { border-radius: 999px; padding: 6px 10px; font-size: .813rem; font-weight: 700; }
+.summary .all { margin-inline-start: auto; font-size: .813rem; }
+.roster, .records { display: grid; gap: 8px; }
+.student { display: flex; align-items: center; gap: 8px; background: var(--surface-bg); border: 1px solid var(--color-line); border-radius: var(--card-radius); padding: 8px; }
+.roll { flex: 0 0 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: #edf0ff; color: var(--color-accent); font-size: .75rem; font-weight: 700; }
+.student .name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: .875rem; font-weight: 600; }
+.student button { min-width: 66px; padding-inline: 6px; font-size: .813rem; font-weight: 700; color: #5a6079; }
+.summary .present, .student .present[aria-pressed=true], .status.present { background: var(--color-paid-bg); color: var(--color-paid); }
+.summary .absent, .student .absent[aria-pressed=true], .status.absent { background: var(--color-overdue-bg); color: var(--color-overdue); }
+.student [aria-pressed=true] { border-color: currentColor; }
+.submit { position: sticky; bottom: 0; display: grid; gap: 6px; padding: 12px; background: var(--surface-bg); border: 1px solid var(--color-line); border-radius: var(--card-radius); text-align: center; }
+.submit button { min-height: 52px; border-radius: 12px; }
+.entry { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 16px; }
+.feedback { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-radius: 12px; background: var(--color-overdue-bg); color: var(--color-overdue); }
+.feedback.success { background: var(--color-paid-bg); color: var(--color-paid); }

@@ -5,10 +5,12 @@ export const roles = ['admin', 'accountant', 'teacher', 'parent'] as const;
 export type Role = (typeof roles)[number];
 export interface Session {
   readonly school_id: string;
+  readonly schoolCode: string;
   readonly schoolName: string;
   readonly role: Role;
   readonly displayName: string;
 }
+export interface SchoolBrand { schoolCode: string; name: string; logo: string | null }
 export interface Login {
   schoolCode: string;
   email: string;
@@ -17,6 +19,8 @@ export interface Login {
 export interface SessionApi {
   readonly current: Signal<Session | null>;
   login(input: Login): Promise<Session>;
+  schoolBrand(schoolCode: string): Promise<SchoolBrand | null>;
+  saveSchoolBrand(name: string, logo: string | null): Promise<void>;
   forgotPassword(schoolCode: string, email: string): Promise<void>;
   resetPassword(token: string, password: string): Promise<void>;
   logout(): void;
@@ -30,6 +34,13 @@ const schools = {
   'dps': ['3196776c-c975-405f-a221-29de31943cd8', 'Delhi Public School'],
   'demo': ['b7bcd69e-0c42-418a-a295-963b7780a8a8', 'Vidya Mandir School'],
 } as const;
+const brandKey = (schoolCode: string) => `schooled.school-brand.${schoolCode}`;
+const isStoredBrand = (value: unknown): value is { name: string; logo: string | null } =>
+  typeof value === 'object' && value !== null &&
+  'name' in value && typeof value.name === 'string' &&
+  'logo' in value && (typeof value.logo === 'string' || value.logo === null);
+const validLogo = (logo: string | null) =>
+  logo === null || (logo.length <= 2_800_000 && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(logo));
 
 @Injectable()
 export class MockSessionApi implements SessionApi {
@@ -40,18 +51,50 @@ export class MockSessionApi implements SessionApi {
 
   async login(input: Login): Promise<Session> {
     const generation = ++this.generation;
+    const schoolCode = input.schoolCode.trim().toLowerCase();
+    const email = input.email.trim().toLowerCase();
+    if (!schoolCode || !email || !input.password) {
+      throw new Error('Enter a school code, email and password.');
+    }
     await new Promise(resolve => setTimeout(resolve, 180));
-    const school = Object.entries(schools).find(([code]) => code === input.schoolCode.trim().toLowerCase())?.[1];
-    const role = roles.find(value => input.email.trim().toLowerCase() === value + '@schooled.test');
+    const school = Object.entries(schools).find(([code]) => code === schoolCode)?.[1];
+    const role = roles.find(value => email === value + '@schooled.test');
     if (!school || !role || input.password !== this.password || generation !== this.generation) {
       throw new Error('Check your school code, email and password.');
     }
-    const session = { school_id: school[0], schoolName: school[1], role, displayName: names[role] };
+    const brand = await this.schoolBrand(schoolCode);
+    if (!brand || generation !== this.generation) throw new Error('Check your school code, email and password.');
+    const session = { school_id: school[0], schoolCode: schoolCode, schoolName: brand.name, role, displayName: names[role] };
     this.state.set(session);
     return session;
   }
 
-  async forgotPassword(): Promise<void> {
+  async schoolBrand(schoolCode: string): Promise<SchoolBrand | null> {
+    const code = schoolCode.trim().toLowerCase();
+    const school = Object.entries(schools).find(([candidate]) => candidate === code);
+    if (!school) return null;
+    const stored = localStorage.getItem(brandKey(code));
+    if (!stored) return { schoolCode: code, name: school[1][1], logo: null };
+    const value: unknown = JSON.parse(stored);
+    if (!isStoredBrand(value) || !value.name.trim() || !validLogo(value.logo)) {
+      throw new Error('Saved school branding is invalid. Ask an administrator to update it.');
+    }
+    return { schoolCode: code, name: value.name, logo: value.logo };
+  }
+
+  async saveSchoolBrand(name: string, logo: string | null): Promise<void> {
+    const user = this.state();
+    if (!user || user.role !== 'admin' || this.state() !== user) throw new Error('Only an administrator can update school branding.');
+    const school = Object.entries(schools).find(([, details]) => details[0] === user.school_id);
+    const normalizedName = name.trim();
+    if (!school || !normalizedName || !validLogo(logo)) throw new Error('Enter a school name and choose a supported logo image.');
+    localStorage.setItem(brandKey(school[0]), JSON.stringify({ name: normalizedName, logo }));
+    this.state.set({ ...user, schoolName: normalizedName });
+  }
+
+  async forgotPassword(schoolCode: string, email: string): Promise<void> {
+    void schoolCode;
+    void email;
     await new Promise(resolve => setTimeout(resolve, 180));
   }
 

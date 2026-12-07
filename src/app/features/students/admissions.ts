@@ -24,6 +24,9 @@ import { Pagination } from '../../shared/ui/pagination';
       @if (busy()) { <p role="status">Updating admissions…</p> }
       @if (data(); as result) {
         @if (!result.items.length && !busy()) { <p>No enquiries yet.</p> }
+        @if (result.pagination.total > result.pagination.pageSize) {
+          <app-pagination [page]="result.pagination.page" [pageSize]="result.pagination.pageSize" [total]="result.pagination.total" (changePage)="load($event)" />
+        }
         <ul class="admission-list">
           @for (row of result.items; track row.id) {
             <li><div><strong>{{ row.name }}</strong><p>{{ row.guardianName }} · {{ row.phone }} · {{ row.status }}</p></div>
@@ -34,9 +37,6 @@ import { Pagination } from '../../shared/ui/pagination';
             }</li>
           }
         </ul>
-        @if (result.pagination.total) {
-          <app-pagination [page]="result.pagination.page" [pageSize]="result.pagination.pageSize" [total]="result.pagination.total" (changePage)="load($event)" />
-        }
       }
     </section>
     @if (selected(); as row) {

@@ -21,6 +21,24 @@ describe('MockStudentApi', () => {
     expect(await api.get(id)).toBeNull();
   });
 
+  it('provides student identity details for the ID card', async () => {
+    TestBed.configureTestingModule({
+      providers: [MockStudentApi, { provide: SESSION_API, useClass: MockSessionApi }],
+    });
+    const api = TestBed.inject(MockStudentApi);
+    await TestBed.inject(SESSION_API).login({ schoolCode: 'dps', email: 'admin@schooled.test', password: 'SchoolDemo2026' });
+    const student = (await api.list({ page: 1, pageSize: 15, q: '', grade: 8 })).items[0];
+    const details = await api.profile(student.id);
+
+    expect(details).toMatchObject({
+      student: { id: student.id },
+      fatherName: expect.any(String),
+      bloodGroup: expect.any(String),
+      dateOfBirth: expect.any(String),
+      address: expect.any(String),
+    });
+  });
+
   it('enrolls an approved enquiry once and adds it to the directory', async () => {
     TestBed.configureTestingModule({
       providers: [MockStudentApi, { provide: SESSION_API, useClass: MockSessionApi }],

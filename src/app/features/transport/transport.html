@@ -1,0 +1,109 @@
+<section class="transport-page">
+  <header class="transport-heading">
+    <div><p>Parent portal</p><h1>School transport</h1></div>
+  </header>
+
+  @if (children().length) {
+    <section class="surface transport-student-picker">
+      <label>Student
+        <select #studentSelect [value]="studentId()" [disabled]="busy()" (change)="selectStudent(studentSelect.value)">
+          @for (child of children(); track child.id) {
+            <option [value]="child.id">{{ child.name }} · Class {{ child.section }}</option>
+          }
+        </select>
+      </label>
+    </section>
+  }
+
+  @if (busy() && !student()) {
+    <p class="surface" role="status">Loading students…</p>
+  }
+  @if (busy() && student()) {
+    <p class="surface" role="status">Loading transport details…</p>
+  }
+
+  @if (error()) {
+    <section class="surface transport-error" role="alert">
+      <p>{{ error() }}</p>
+      <button type="button" (click)="retry()">Retry</button>
+    </section>
+  }
+
+  @if (!busy() && !error() && student(); as activeStudent) {
+    @if (transport(); as route) {
+      <section class="transport-bus-header">
+        <div>
+          <p>Assigned school bus</p>
+          <h2>{{ route.bus.busNumber }}</h2>
+          <span>{{ route.bus.routeName }} · Capacity {{ route.bus.capacity }}</span>
+        </div>
+        @if (tracking(); as current) {
+          <span class="transport-status" [class]="'transport-status ' + current.state.kind">{{ current.state.status }}</span>
+        } @else {
+          <span class="transport-status">Loading</span>
+        }
+      </section>
+
+      <div class="transport-details">
+        <section class="surface transport-card driver-card">
+          <div class="driver-avatar" aria-hidden="true">{{ initials(route.driver.name) }}</div>
+          <div class="driver-info">
+            <p class="transport-eyebrow">Driver</p>
+            <h2>{{ route.driver.name }}</h2>
+            <p>License {{ route.driver.licenseNo }}</p>
+          </div>
+          <a class="call-driver" [href]="'tel:' + route.driver.phone">Call {{ route.driver.phone }}</a>
+          @if (route.attendant; as attendant) {
+            <div class="attendant-info">
+              <p class="transport-eyebrow">Attendant</p>
+              <strong>{{ attendant.name }}</strong>
+              <a [href]="'tel:' + attendant.phone">{{ attendant.phone }}</a>
+            </div>
+          }
+        </section>
+
+        <section class="surface transport-card pickup-card">
+          <p class="transport-eyebrow">Your pickup stop</p>
+          <h2>{{ route.pickupStop.name }}</h2>
+          <div class="pickup-times">
+            <div><span>Morning pickup</span><strong>{{ formatTime(route.pickupStop.scheduledPickupTime) }}</strong></div>
+            <div><span>Afternoon drop-off</span><strong>{{ formatTime(route.pickupStop.scheduledDropTime) }}</strong></div>
+          </div>
+        </section>
+      </div>
+
+      <section class="surface transport-map-card">
+        @if (tracking(); as current) {
+          <div class="transport-state-banner" [class]="'transport-state-banner ' + current.state.kind" role="status">
+            {{ current.state.banner }}
+          </div>
+          <div class="transport-map-heading">
+            <div><h2>Live bus location</h2><p>{{ updatedLabel() }}</p></div>
+            @if (current.state.kind === 'moving') {
+              <strong class="transport-eta">ETA to stop · ~{{ current.state.etaMinutes }} min</strong>
+            }
+          </div>
+          @if (locationError()) {
+            <p class="transport-location-error" role="alert">{{ locationError() }}</p>
+            <button type="button" (click)="retry()">Retry location</button>
+          }
+          <app-bus-map [transport]="route" [snapshot]="current" />
+          <p class="map-key"><span class="key-bus"></span> Bus <span class="key-stop"></span> Stops <span class="key-student"></span> Your stop <span class="key-school"></span> School</p>
+        } @else {
+          <p role="status">Loading live bus location…</p>
+          @if (locationError()) {
+            <p class="transport-location-error" role="alert">{{ locationError() }}</p>
+            <button type="button" (click)="retry()">Retry location</button>
+          }
+        }
+      </section>
+    } @else {
+      <section class="surface no-transport" role="status">
+        <h2>{{ activeStudent.name }} does not use school transport.</h2>
+        <p>There is no bus assignment for this student.</p>
+      </section>
+    }
+  } @else if (!busy() && !error() && !children().length) {
+    <p class="surface" role="status">No students are linked to this parent account.</p>
+  }
+</section>

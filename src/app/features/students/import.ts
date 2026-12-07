@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { STUDENT_API } from '../../core/api/students';
 import type { ImportPreview } from '../../core/api/students';
 import { Pagination } from '../../shared/ui/pagination';
-import { readSpreadsheet } from './spreadsheet';
+import { createStudentTemplate, readSpreadsheet } from './spreadsheet';
 import type { Spreadsheet } from './spreadsheet';
 
 const fields = [
@@ -18,7 +18,35 @@ const initialMapping = () => ({ name: -1, admissionNumber: -1, grade: -1, sectio
   template: `
     <a routerLink="/students">Back to students</a>
     <div class="dashboard-heading"><h1>Import students</h1></div>
-    <section class="surface">
+    <section class="surface import-page">
+      <div class="import-guide">
+        <div class="import-guide-header">
+          <div><h2>Prepare your Excel file</h2><p>Use this format to avoid import errors.</p></div>
+          <button type="button" class="primary" [disabled]="busy()" (click)="downloadTemplate()">Download Excel template</button>
+        </div>
+        <details open>
+          <summary>Detailed spreadsheet instructions</summary>
+          <ol>
+            <li>Use the first worksheet named <strong>Students</strong>. Keep the column headings in the first row; do not add a title or notes above them.</li>
+            <li>Use one student per row, starting on row 2. Do not merge cells or put multiple students in one row.</li>
+            <li>Provide all four fields below. Student name and admission number are required and admission numbers must be unique in this school.</li>
+            <li>Class must be a whole number from 1 to 12. Section must be A, B, or C. The downloadable Excel file includes dropdowns for these fields.</li>
+            <li>Remove example or blank records before uploading. You can include up to 2,000 students, 100 columns, and 5 MB per file.</li>
+            <li>After upload, map each column to its field, preview all row errors, correct the workbook, and upload it again before confirming.</li>
+          </ol>
+          <div class="table-scroll">
+            <table class="directory-table import-format">
+              <thead><tr><th>Column heading</th><th>Example value</th><th>Rules</th></tr></thead>
+              <tbody>
+                <tr><th>Student name</th><td>Aarav Sharma</td><td>Required; full name</td></tr>
+                <tr><th>Admission number</th><td>DPS-2026-0301</td><td>Required; unique in this school</td></tr>
+                <tr><th>Class</th><td>8</td><td>Whole number from 1 to 12</td></tr>
+                <tr><th>Section</th><td>C</td><td>A, B, or C</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </div>
       <label>Upload CSV or Excel <input type="file" accept=".csv,.xlsx" [disabled]="busy()" (change)="choose($event)"></label>
       @if (busy()) { <p role="status">Processing spreadsheet…</p> }
       @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
@@ -45,6 +73,18 @@ const initialMapping = () => ({ name: -1, admissionNumber: -1, grade: -1, sectio
         <button class="primary" type="button" [disabled]="busy() || !!result.errors.length || !result.valid.length" (click)="commit(result.id)">Confirm import</button>
       }
     </section>
+  `,
+  styles: `
+    .import-page { display: grid; gap: 20px; }
+    .import-guide { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--color-line); border-radius: 12px; background: var(--surface-bg); }
+    .import-guide-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .import-guide h2 { margin: 0; font: 700 1.15rem var(--font-heading); }
+    .import-guide p { margin: 4px 0 0; color: #69718a; }
+    .import-guide summary { cursor: pointer; font-weight: 700; }
+    .import-guide ol { display: grid; gap: 8px; padding-left: 22px; color: #4f566a; }
+    .import-format { min-width: 580px; }
+    .import-format th, .import-format td { padding: 8px 10px; }
+    .import-format thead th { background: var(--color-canvas); }
   `,
 })
 export class StudentImport {
@@ -100,6 +140,20 @@ export class StudentImport {
       this.imported.set(await this.api.commitImport(id));
       this.sheet.set(null);
       this.preview.set(null);
+    });
+  }
+
+  protected downloadTemplate(): Promise<void> {
+    return this.run(async () => {
+      const file = await createStudentTemplate();
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'schooled-student-import-template.xlsx';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
     });
   }
 

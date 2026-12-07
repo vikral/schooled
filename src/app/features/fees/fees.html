@@ -1,0 +1,195 @@
+<header class="fee-heading">
+  <div><p>Fees · Live school record</p><h1>{{ heading() }}</h1></div>
+  @if (!parent()) {
+    <form (ngSubmit)="find(1)">
+      <label><span class="sr-only">Find a student</span><input type="search" name="q" [(ngModel)]="query" placeholder="Name or admission number"></label>
+      <button type="submit">Search</button>
+    </form>
+  }
+</header>
+@if (!parent()) {
+  <nav class="fee-tabs" aria-label="Fee sections">
+    @for (tab of tabs; track tab.id) {
+      <button type="button" [attr.aria-pressed]="view() === tab.id" (click)="selectView(tab.id)">{{ tab.title }}</button>
+    }
+  </nav>
+}
+@if (error()) { <p class="error" role="alert">{{ error() }} <button type="button" (click)="retry()">Reload</button></p> }
+@if (notice()) { <p role="status" class="paid">{{ notice() }}</p> }
+@if (configuration(); as resource) {
+  <app-fee-settings [resource]="resource" />
+} @else if (view() === 'defaulters') {
+  <section class="surface fee-stack">
+    <h2>Defaulters</h2>
+    @if (busy()) { <p role="status">Loading overdue balances…</p> }
+    @if (defaulters(); as result) {
+      <ul class="admission-list">
+        @for (item of result.items; track item.student.id) {
+          <li><div><strong>{{ item.student.name }}</strong><p>{{ item.student.admissionNumber }} · Oldest due {{ item.oldestDue | date:'dd MMM yyyy':'UTC' }}</p></div>
+            <strong>{{ money(item.overduePaise) }}</strong><button type="button" [disabled]="busy()" (click)="viewAccount(item.student)">Open account</button>
+          </li>
+        } @empty { <li>No overdue balances in this school.</li> }
+      </ul>
+      @if (result.pagination.total > result.pagination.pageSize) {
+        <app-pagination [page]="result.pagination.page" [pageSize]="result.pagination.pageSize" [total]="result.pagination.total" (changePage)="loadDefaulters($event)" />
+      }
+    }
+  </section>
+} @else {
+  @if (requiresStudentSelection() && !selected()) {
+    <section class="surface fee-selection" aria-labelledby="fee-selection-title">
+      <h2 id="fee-selection-title">Select a student</h2>
+      <p>Choose a class, then search for the student whose fees you want to collect.</p>
+      <label>Class
+        <select [value]="selectedClass" [disabled]="busy()" (change)="chooseClass($event)">
+          <option value="">Select class</option>
+          @for (className of classOptions; track className) { <option [value]="className">{{ className }}</option> }
+        </select>
+      </label>
+      @if (selectedClass) {
+        <label>Search student
+          <input type="search" name="studentSearch" autocomplete="off" placeholder="Name or admission number" [disabled]="busy() || classStudents() === null"
+            [ngModel]="studentSearch" (ngModelChange)="studentSearch = $event">
+        </label>
+        <label>Student
+          <select [disabled]="busy() || classStudents() === null || !classStudentMatches().length" (change)="chooseClassStudent($event)">
+            <option value="">Select student</option>
+            @for (student of classStudentMatches(); track student.id) {
+              <option [value]="student.id">{{ student.name }} · {{ student.admissionNumber }} · {{ student.classLabel }}</option>
+            }
+          </select>
+        </label>
+        @if (busy()) { <p role="status">Loading students…</p> }
+        @else if (classStudents()?.length === 0) { <p>No students are listed for this class.</p> }
+        @else if (classStudents() && !classStudentMatches().length) { <p>No students match that search.</p> }
+      } @else {
+        <p>Choose a class to see its students.</p>
+      }
+    </section>
+  }
+  @if (!requiresStudentSelection() && students(); as result) {
+    @if (result.items.length) {
+      <div class="fee-student-picker">
+        <label>Student
+          <select [value]="selected()?.id || ''" [disabled]="busy() || !!activeCheckout()" (change)="choose($event)">
+            @for (student of result.items; track student.id) { <option [value]="student.id">{{ student.name }} · {{ student.admissionNumber }}</option> }
+          </select>
+        </label>
+        @if (result.pagination.total > result.pagination.pageSize) {
+          <app-pagination [page]="result.pagination.page" [pageSize]="result.pagination.pageSize" [total]="result.pagination.total" (changePage)="find($event)" />
+        }
+      </div>
+    } @else if (!busy()) {
+      <p class="surface">No students match your search.</p>
+    }
+  }
+  @if (busy() && selected()) { <p class="surface" role="status">Updating fees…</p> }
+  @if (selected(); as student) {
+    <div class="fee-grid">
+      <div class="fee-stack">
+        <section class="surface fee-person">
+          <span class="fee-avatar" aria-hidden="true">{{ initials(student.name) }}</span>
+          <div><h2>{{ student.name }}</h2><p>Class {{ student.classLabel }} · {{ student.admissionNumber }}</p><p>Guardian: {{ student.guardian }}</p></div>
+          @if (requiresStudentSelection()) { <button type="button" [disabled]="busy() || !!activeCheckout()" (click)="changeStudent()">Change student</button> }
+          @if (summary()?.balance) { <span class="due">Balance due</span> }
+          @if (parent() && studentUsesBus()) { <span class="fee-bus-chip">Bus</span> }
+          @if (parent() && transportLookupError()) { <span class="fee-transport-error" role="status">Bus details unavailable</span> }
+        </section>
+        <section class="surface fee-stack">
+          <h2>Outstanding dues</h2>
+          @if (dues(); as result) {
+            @if (result.items.length) {
+              <div class="table-scroll"><table class="directory-table fee-table">
+                <caption class="sr-only">Outstanding fee amounts</caption>
+                <thead><tr><th scope="col">Fee head</th><th scope="col">Due date</th><th scope="col">Balance</th></tr></thead>
+                <tbody>
+                  @for (due of result.items; track due.id) {
+                    <tr><th scope="row">{{ due.head }} <span class="fee-status" [class]="due.status">{{ due.status }}</span></th>
+                      <td>{{ due.dueDate | date:'dd MMM yyyy':'UTC' }}</td><td>{{ money(due.balancePaise) }}</td></tr>
+                  }
+                </tbody>
+              </table></div>
+              @if (result.pagination.total > result.pagination.pageSize) {
+                <app-pagination [page]="result.pagination.page" [pageSize]="result.pagination.pageSize" [total]="result.pagination.total" (changePage)="loadDues($event)" />
+              }
+            } @else { <p>No outstanding fees for this view.</p> }
+          }
+        </section>
+        <section class="surface fee-stack">
+          <h2>Payment history</h2>
+          @if (payments(); as result) {
+            @for (payment of result.items; track payment.id) {
+              <div class="fee-history">
+                <div><strong>Receipt #{{ payment.receiptNumber }}</strong><p>{{ payment.date | date:'dd MMM yyyy':'UTC' }} · {{ methodLabel(payment.method) }}</p></div>
+                <div><strong>{{ money(payment.amountPaise) }}</strong> <span [class]="payment.status === 'successful' ? 'paid' : 'due'">{{ statusLabel(payment.status) }}</span></div>
+                <button type="button" [disabled]="busy()" (click)="openReceipt(payment.id)">View receipt</button>
+              </div>
+            } @empty { <p>No payments recorded.</p> }
+            @if (result.pagination.total > result.pagination.pageSize) {
+              <app-pagination [page]="result.pagination.page" [pageSize]="result.pagination.pageSize" [total]="result.pagination.total" (changePage)="loadPayments($event)" />
+            }
+          }
+        </section>
+      </div>
+      <section class="surface fee-stack fee-pay">
+        <h2>{{ parent() ? 'Pay school fees' : 'Payment' }}</h2>
+        @if (summary(); as total) {
+          <dl class="fee-totals">
+            <div><dt>Subtotal</dt><dd>{{ money(total.original) }}</dd></div>
+            <div><dt>Concession</dt><dd>{{ money(total.concession) }}</dd></div>
+            @if (total.paid) { <div><dt>Already paid on these dues</dt><dd>{{ money(total.paid) }}</dd></div> }
+            <div><dt>Late fine</dt><dd>{{ money(total.fine) }}</dd></div>
+            <div class="fee-total"><dt>Total payable</dt><dd>{{ money(total.balance) }}</dd></div>
+          </dl>
+          @if (total.balance) {
+            <form class="fee-stack" (ngSubmit)="pay(student.id)">
+              @if (!parent()) {
+                <fieldset><legend>Payment method</legend>
+                  <div class="fee-methods">
+                    @for (method of methods; track method) {
+                      <button type="button" [attr.aria-pressed]="paymentMethod() === method" (click)="paymentMethod.set(method)">{{ methodLabel(method) }}</button>
+                    }
+                  </div>
+                </fieldset>
+              }
+              <label>Amount (₹)<input type="text" inputmode="decimal" required name="amount" [(ngModel)]="amount"></label>
+              <button type="submit" class="primary" [disabled]="busy() || !!activeCheckout()">{{ parent() ? 'Open test checkout' : 'Collect payment' }}</button>
+            </form>
+            @if (!parent()) {
+              <button type="button" [disabled]="busy()" (click)="remind(student.id)">Queue WhatsApp payment reminder</button>
+            }
+          } @else { <p>All fees are paid.</p> }
+        }
+        @if (activeCheckout(); as checkout) {
+          <section class="fee-stack fee-checkout">
+            <h3>Razorpay test checkout</h3><p>{{ money(checkout.amountPaise) }} · No money will be charged.</p>
+            <button type="button" class="primary" [disabled]="busy()" (click)="finishCheckout(checkout, 'successful')">Simulate success</button>
+            <button type="button" [disabled]="busy()" (click)="finishCheckout(checkout, 'failed')">Simulate failure</button>
+            <button type="button" [disabled]="busy()" (click)="finishCheckout(checkout, 'cancelled')">Cancel checkout</button>
+          </section>
+        }
+      </section>
+    </div>
+    @if (receipt(); as payment) {
+      <section class="surface fee-stack fee-receipt" id="fee-receipt">
+        <div class="fee-history"><h2>Receipt #{{ payment.receiptNumber }}</h2><button type="button" (click)="receipt.set(null)">Close receipt</button></div>
+        <p>{{ student.name }} · {{ student.admissionNumber }} · {{ payment.date | date:'dd MMM yyyy':'UTC' }}</p>
+        <p>{{ money(payment.amountPaise) }} · {{ methodLabel(payment.method) }} · {{ statusLabel(payment.status) }}</p>
+        @if (payment.refundedPaise) { <p>Refunded: {{ money(payment.refundedPaise) }}</p> }
+        <button type="button" (click)="printReceipt()">Print receipt</button>
+        @if (!parent() && (payment.status === 'successful' || payment.status === 'partially_refunded')) {
+          <form class="fee-stack fee-adjustment" (ngSubmit)="adjust(payment)">
+            <h3>Adjust payment</h3>
+            <label>Action<select name="adjustment" [(ngModel)]="adjustment">
+              <option value="refund">Refund</option>
+              @if (payment.status === 'successful') { <option value="reverse">Reverse payment</option> }
+            </select></label>
+            @if (adjustment === 'refund') { <label>Amount (₹)<input required name="refundAmount" inputmode="decimal" [(ngModel)]="refundAmount"></label> }
+            <label>Reason<input required name="reason" [(ngModel)]="reason"></label>
+            <button type="submit" [disabled]="busy()">Confirm {{ adjustment === 'refund' ? 'refund' : 'reversal' }}</button>
+          </form>
+        }
+      </section>
+    }
+  }
+}

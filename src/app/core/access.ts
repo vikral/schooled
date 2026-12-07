@@ -11,9 +11,11 @@ export const roleHomes: Record<Role, string> = {
 export const sections = [
   { path: 'dashboard', title: 'Dashboard', icon: '▦', roles: ['admin'] },
   { path: 'students', title: 'Students', icon: '♙', roles: ['admin'] },
-  { path: 'academics', title: 'Academics', icon: '▤', roles: ['admin'] },
+  { path: 'students/admissions', title: 'Admissions', icon: '▤', roles: ['admin'] },
   { path: 'fees', title: 'Fees', icon: '₹', roles: ['admin', 'accountant', 'parent'] },
+  { path: 'transport', title: 'Transport', icon: '▰', roles: ['parent'] },
   { path: 'attendance', title: 'Attendance', icon: '✓', roles: ['admin', 'teacher', 'parent'] },
+  { path: 'notifications', title: 'Notifications', icon: '♢', roles: ['admin', 'accountant', 'teacher', 'parent'] },
   { path: 'notices', title: 'Notices', icon: '♢', roles: ['admin', 'teacher', 'parent'] },
   { path: 'parent', title: 'Home', icon: '⌂', roles: ['parent'] },
   { path: 'exams', title: 'Exams', icon: '▧', roles: ['admin', 'teacher', 'parent'] },

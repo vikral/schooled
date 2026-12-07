@@ -1,0 +1,106 @@
+<div class="attendance" [class.mark-view]="view() === 'mark'">
+  <header class="heading">
+    <p>Attendance</p>
+    <h1>{{ viewTitle() }}</h1>
+  </header>
+
+  @if (views().length > 1) {
+    <nav class="views" aria-label="Attendance screens">
+      @for (item of views(); track item.key) {
+        <button type="button" [class.active]="view() === item.key" [attr.aria-pressed]="view() === item.key" [disabled]="saving()" (click)="switchView(item.key)">{{ item.label }}</button>
+      }
+    </nav>
+  }
+
+  @if (loaded()) {
+    <div class="filters">
+      @if (session()?.role === 'parent') {
+        @if (children().length) {
+          <label>Student
+            <select #child [value]="studentId()" (change)="changeStudent(child.value)">
+              @for (student of children(); track student.id) { <option [value]="student.id">{{ student.name }}</option> }
+            </select>
+          </label>
+        }
+      } @else if (sections().length > 1 || view() !== 'mark') {
+        <label>Section
+          <select #section [value]="sectionId()" (change)="changeSection(section.value)" [disabled]="saving()">
+            @if (view() !== 'mark') { <option value="">All available sections</option> }
+            @for (item of sections(); track item.id) { <option [value]="item.id">{{ item.label }}</option> }
+          </select>
+        </label>
+      }
+      <label>Date
+        <input #day type="date" [value]="date()" [max]="today" [disabled]="saving()" (change)="changeDate(day.value)">
+      </label>
+    </div>
+  }
+
+  @if (error()) {
+    <div class="feedback" role="alert">
+      <span>{{ error() }}</span>
+      @if (!loaded()) { <button type="button" (click)="initialize()">Retry</button> }
+      @else if (view() !== 'mark' || !roster().length) { <button type="button" (click)="load()">Retry</button> }
+    </div>
+  }
+  @if (message()) { <p class="feedback success" role="status">{{ message() }}</p> }
+
+  @if (busy()) {
+    <p class="surface" role="status">Loading attendance…</p>
+  } @else if (view() === 'mark') {
+    @if (roster().length) {
+      <div class="summary" aria-live="polite">
+        <span class="present">Present {{ presentCount() }}</span>
+        <span class="absent">Absent {{ absentCount() }}</span>
+        <button type="button" class="all" [disabled]="saving()" (click)="markAll()">Mark all present</button>
+      </div>
+
+      <ul class="roster" aria-label="Class roster">
+        @for (student of rosterPage(); track student.id) {
+          <li class="student">
+            <span class="roll" aria-label="Roll number">{{ student.roll }}</span>
+            <span class="name">{{ student.name }}</span>
+            <button type="button" class="present" [attr.aria-label]="'Mark ' + student.name + ' present'" [attr.aria-pressed]="student.status === 'present'" [disabled]="saving()" (click)="setStatus(student.id, 'present')">Present</button>
+            <button type="button" class="absent" [attr.aria-label]="'Mark ' + student.name + ' absent'" [attr.aria-pressed]="student.status === 'absent'" [disabled]="saving()" (click)="setStatus(student.id, 'absent')">Absent</button>
+          </li>
+        }
+      </ul>
+      @if (roster().length > pageSize) {
+        <app-pagination [page]="page()" [pageSize]="pageSize" [total]="roster().length" (changePage)="changePage($event)" />
+      }
+      <footer class="submit">
+        <button class="primary" type="button" [disabled]="saving()" (click)="submit()">
+          @if (saving()) { Saving… }
+          @else if (absentCount()) { Submit and notify {{ absentCount() }} {{ absentCount() === 1 ? 'parent' : 'parents' }} }
+          @else { Submit attendance }
+        </button>
+        <p>Absence alerts are recorded in the demo log.</p>
+      </footer>
+    } @else if (!error()) {
+      <p class="surface" role="status">{{ date() ? 'No roster is assigned to you.' : 'Choose a date to open your roster.' }}</p>
+    }
+  } @else if (records(); as result) {
+    @if (!result.items.length) {
+      <p class="surface" role="status">{{ session()?.role === 'parent' && !children().length ? 'No students are linked to this account.' : 'No attendance records match these filters.' }}</p>
+    } @else {
+      <ul class="records" aria-label="Attendance records">
+        @for (row of result.items; track row.id) {
+          <li class="surface entry">
+            @if ('presentCount' in row) {
+              <div><strong>{{ row.sectionName }}</strong><p>{{ row.date | date:'mediumDate':'UTC' }}</p></div>
+              <div class="summary"><span class="present">Present {{ row.presentCount }}</span><span class="absent">Absent {{ row.absentCount }}</span>
+                @if (row.otherCount) { <span>Other {{ row.otherCount }}</span> }
+              </div>
+            } @else {
+              <div><strong>{{ row.studentName }}</strong><p>{{ row.date | date:'mediumDate':'UTC' }} @if ('sectionName' in row) { · {{ row.sectionName }} }</p></div>
+              <span class="status" [class.present]="row.status === 'present'" [class.absent]="row.status === 'absent'">{{ row.status | titlecase }}</span>
+            }
+          </li>
+        }
+      </ul>
+      @if (result.pagination.total > pageSize) {
+        <app-pagination [page]="page()" [pageSize]="pageSize" [total]="result.pagination.total" (changePage)="changePage($event)" />
+      }
+    }
+  }
+</div>

@@ -4,9 +4,11 @@ import { Component, computed, input, output } from '@angular/core';
   selector: 'app-pagination',
   template: `
     <nav class="pagination" aria-label="Pagination">
-      <button type="button" [disabled]="page() <= 1" (click)="changePage.emit(page() - 1)">Previous</button>
-      <span aria-live="polite">Page {{ page() }} of {{ pageCount() }}</span>
-      <button type="button" [disabled]="page() >= pageCount()" (click)="changePage.emit(page() + 1)">Next</button>
+      <span class="pagination-summary" aria-live="polite">Page <strong>{{ page() }}</strong> of {{ pageCount() }} <small>{{ total() }} records</small></span>
+      <div class="pagination-actions">
+        <button type="button" [disabled]="page() <= 1" (click)="changePage.emit(page() - 1)"><span aria-hidden="true">‹</span> Previous</button>
+        <button type="button" [disabled]="page() >= pageCount()" (click)="changePage.emit(page() + 1)">Next <span aria-hidden="true">›</span></button>
+      </div>
     </nav>
   `,
 })

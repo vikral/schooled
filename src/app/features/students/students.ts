@@ -27,6 +27,9 @@ import { Pagination } from '../../shared/ui/pagination';
         <p role="alert">{{ error() }}</p><button type="button" (click)="load(page)">Retry</button>
       } @else if (data(); as result) {
         @if (result.items.length) {
+          @if (result.pagination.total > result.pagination.pageSize) {
+            <app-pagination [page]="result.pagination.page" [pageSize]="result.pagination.pageSize" [total]="result.pagination.total" (changePage)="load($event)" />
+          }
           <div class="table-scroll"><table class="directory-table">
             <caption class="sr-only">Student directory</caption>
             <thead><tr><th scope="col">Student</th><th scope="col">Admission no.</th><th scope="col">Class</th><th scope="col">Status</th></tr></thead>
@@ -36,7 +39,6 @@ import { Pagination } from '../../shared/ui/pagination';
               }
             </tbody>
           </table></div>
-          <app-pagination [page]="result.pagination.page" [pageSize]="result.pagination.pageSize" [total]="result.pagination.total" (changePage)="load($event)" />
         } @else {
           <p role="status">No students match these filters.</p>
         }
