@@ -1,9 +1,10 @@
 import { DatePipe, TitleCasePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { EXAMS_API } from '../../core/api/exams';
-import type { Exam, ExamSetup, GradeBand, GradingScheme, MarkRow, ReportCard } from '../../core/api/exams';
+import type { Exam, ExamSetup, GradeBand, GradingScheme, Mark, MarkRow, ReportCard } from '../../core/api/exams';
 import type { Page } from '../../core/api/pagination';
 import { SESSION_API } from '../../core/api/session';
 import { Pagination } from '../../shared/ui/pagination';
@@ -49,9 +50,21 @@ export class Exams {
   protected schemeForm: { id?: string; name: string; bands: GradeBand[] } | null = null;
   protected publishing = false;
   protected schemeId = '';
-  private readonly edited = new Set<string>();
+  private readonly edited = new Map<string, Mark>();
 
-  constructor() { void this.initialize(); }
+  constructor() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
+      const requested = params.get('studentId');
+      const children = this.setup()?.children;
+      if (!children) return;
+      const next = children.find(child => child.id === requested)?.id ?? children[0]?.id ?? '';
+      if (next !== this.studentId) {
+        this.studentId = next;
+        if (this.view() === 'cards') this.filtersChanged();
+      }
+    });
+    void this.initialize();
+  }
 
   protected async initialize(): Promise<void> {
     this.busy.set(true);
@@ -75,6 +88,7 @@ export class Exams {
   }
 
   protected switchView(view: View): void {
+    if (this.busy()) return;
     this.view.set(view);
     this.selectedCard.set(null);
     this.examForm = null;
@@ -84,12 +98,15 @@ export class Exams {
   }
 
   protected filtersChanged(): void {
+    if (this.busy()) return;
+    this.edited.clear();
     this.page.set(1);
     this.notice.set('');
     void this.run(() => this.load());
   }
 
   protected changePage(page: number): void {
+    if (this.busy()) return;
     this.page.set(page);
     void this.run(() => this.load());
   }
@@ -134,20 +151,30 @@ export class Exams {
   protected updateAbsent(mark: MarkRow, absent: boolean): void {
     mark.absent = absent;
     if (absent) mark.score = null;
-    this.edited.add(mark.id);
+    this.trackEdit(mark);
   }
   protected updateScore(mark: MarkRow, score: number | null): void {
     mark.score = score;
-    this.edited.add(mark.id);
+    this.trackEdit(mark);
   }
   protected saveMarks(): void {
-    const edits = this.marks()?.items.filter(mark => this.edited.has(mark.id)) ?? [];
+    const edits = [...this.edited.values()];
     if (!edits.length) { this.notice.set('There are no changes to save.'); return; }
     void this.run(async () => {
-      await this.api.saveMarks(this.examId(), this.sectionId, edits.map(({ studentId, subjectId, score, maximum, absent }) =>
-        ({ studentId, subjectId, score, maximum, absent })));
+      await this.api.saveMarks(this.examId(), this.sectionId, edits);
+      this.edited.clear();
       this.notice.set('Marks saved.');
       await this.load();
+    });
+  }
+
+  private trackEdit(mark: MarkRow): void {
+    this.edited.set(mark.id, {
+      studentId: mark.studentId,
+      subjectId: mark.subjectId,
+      score: mark.score,
+      maximum: mark.maximum,
+      absent: mark.absent,
     });
   }
 
@@ -192,11 +219,21 @@ export class Exams {
       case 'schemes':
         this.schemeList.set(await this.api.schemes(page, this.pageSize));
         break;
-      case 'marks':
-        this.edited.clear();
-        this.marks.set(this.examId() && this.sectionId && this.subjectId
-          ? await this.api.marks(this.examId(), this.sectionId, this.subjectId, page, this.pageSize) : null);
+      case 'marks': {
+        if (!this.examId() || !this.sectionId || !this.subjectId) {
+          this.marks.set(null);
+          break;
+        }
+        const result = await this.api.marks(this.examId(), this.sectionId, this.subjectId, page, this.pageSize);
+        this.marks.set({
+          ...result,
+          items: result.items.map(row => {
+            const pending = this.edited.get(row.id);
+            return pending ? { ...row, score: pending.score, absent: pending.absent } : row;
+          }),
+        });
         break;
+      }
       case 'cards':
         this.cards.set(await this.api.cards({ page, pageSize: this.pageSize, studentId: this.studentId }));
         break;

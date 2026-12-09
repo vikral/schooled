@@ -1,6 +1,7 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { paginate } from './pagination';
 import type { Page } from './pagination';
+import { MockSchoolBridge } from './school-data';
 import { SESSION_API } from './session';
 
 export interface Student {
@@ -84,6 +85,7 @@ export function roster(schoolId: string): Student[] {
 @Injectable()
 export class MockStudentApi implements StudentApi {
   private readonly session = inject(SESSION_API);
+  private readonly bridge = inject(MockSchoolBridge, { optional: true });
   private readonly additions = new Map<string, Student[]>();
   private readonly admissions = new Map<string, Admission[]>();
   private readonly previews = new Map<string, { school: string; preview: ImportPreview }>();
@@ -131,7 +133,10 @@ export class MockStudentApi implements StudentApi {
     if (!guardian.name.trim() || !guardian.relationship.trim() || !/^[6-9]\d{9}$/.test(guardian.phone)) {
       throw new Error('Enter the guardian name, relationship and a valid Indian mobile number.');
     }
-    this.guardians.set(key, { ...guardian });
+    const saved = { ...guardian, name: guardian.name.trim(), relationship: guardian.relationship.trim() };
+    this.guardians.set(key, saved);
+    const [schoolId] = key.split('/');
+    this.bridge?.setStudentGuardian(schoolId, id, saved.name);
   }
 
   async allocate(id: string, grade: number, section: number): Promise<void> {
@@ -140,6 +145,8 @@ export class MockStudentApi implements StudentApi {
       throw new Error('Select a valid class and section.');
     }
     this.allocations.set(key, { classId: uuid(2, grade), sectionId: uuid(3, (grade - 1) * 3 + section) });
+    const [schoolId] = key.split('/');
+    this.bridge?.setStudentClass(schoolId, id, `${grade}-${'ABC'[section - 1]}`);
   }
 
   async addDocument(id: string, file: File): Promise<void> {
@@ -195,8 +202,18 @@ export class MockStudentApi implements StudentApi {
       id: crypto.randomUUID(), school_id: school, name: admission.name, admissionNumber: number,
       classId: uuid(2, grade), sectionId: uuid(3, (grade - 1) * 3 + section), status: 'active',
     };
+    const guardian = { name: admission.guardianName.trim(), phone: admission.phone, relationship: 'Guardian' };
     this.additions.set(school, [...(this.additions.get(school) ?? []), student]);
-    this.guardians.set(school + '/' + student.id, { name: admission.guardianName, phone: admission.phone, relationship: 'Guardian' });
+    this.guardians.set(school + '/' + student.id, guardian);
+    this.bridge?.addStudents(school, [{
+      id: student.id,
+      school_id: school,
+      name: student.name,
+      admissionNumber: student.admissionNumber,
+      classLabel: `${grade}-${'ABC'[section - 1]}`,
+      guardian: guardian.name,
+      admissionDate: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()),
+    }]);
     admission.status = 'enrolled';
     return { ...student };
   }
@@ -239,6 +256,16 @@ export class MockStudentApi implements StudentApi {
       sectionId: uuid(3, (Number(row.grade) - 1) * 3 + 'ABC'.indexOf(row.section) + 1), status: 'active',
     }));
     this.additions.set(school, [...(this.additions.get(school) ?? []), ...rows]);
+    const admissionDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    this.bridge?.addStudents(school, saved.preview.valid.map((row, index) => ({
+      id: rows[index].id,
+      school_id: school,
+      name: row.name,
+      admissionNumber: row.admissionNumber,
+      classLabel: `${row.grade}-${row.section}`,
+      guardian: 'On school record',
+      admissionDate,
+    })));
     this.previews.delete(id);
     return rows.length;
   }

@@ -44,4 +44,7 @@
 @media print {
   :host > :not(.fee-receipt), .fee-receipt button, .fee-adjustment { display: none; }
   .fee-receipt { border: 0; }
+  ::ng-deep body:has(.fee-receipt) .workspace > aside,
+  ::ng-deep body:has(.fee-receipt) .workspace .topbar { display: none !important; }
+  ::ng-deep body:has(.fee-receipt) .workspace { display: block; min-height: 0; background: white; }
 }

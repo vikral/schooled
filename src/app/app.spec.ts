@@ -1,14 +1,23 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { Title } from '@angular/platform-browser';
+import { provideRouter, Router, TitleStrategy } from '@angular/router';
 import { App } from './app';
+import { SchooledTitleStrategy } from './app.config';
 import { routes } from './app.routes';
+import { safeInternalUrl } from './core/access';
+import { ACADEMICS_API, MockAcademicsApi } from './core/api/academics';
 import { MockSessionApi, SESSION_API } from './core/api/session';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes), { provide: SESSION_API, useClass: MockSessionApi }],
+      providers: [
+        provideRouter(routes),
+        { provide: TitleStrategy, useClass: SchooledTitleStrategy },
+        { provide: SESSION_API, useClass: MockSessionApi },
+        { provide: ACADEMICS_API, useClass: MockAcademicsApi },
+      ],
     })
       .compileComponents();
   });
@@ -19,15 +28,65 @@ describe('App', () => {
     expect(app).toBeTruthy();
   });
 
-  it('redirects an unsigned visitor to the sign-in screen', async () => {
+  it('redirects an unsigned visitor to sign-in with returnUrl and rejects unsafe return URLs', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/dashboard');
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(router.url).toBe('/login');
+    expect(router.url).toBe('/login?returnUrl=%2Fdashboard');
     expect(compiled.querySelector('main h1')?.textContent).toContain('Sign in');
+    expect(TestBed.inject(Title).getTitle()).toBe('Sign in | Schooled');
+
+    expect(safeInternalUrl('/fees?studentId=123')).toBe('/fees?studentId=123');
+    expect(safeInternalUrl('https://evil.example')).toBeNull();
+    expect(safeInternalUrl('//evil.example/path')).toBeNull();
+    expect(safeInternalUrl('/login')).toBeNull();
+  });
+
+  it('exposes Academics to admins, updates document title, and blocks non-admins', async () => {
+    const api = TestBed.inject(SESSION_API);
+    const fixture = TestBed.createComponent(App);
+    const router = TestBed.inject(Router);
+    await api.login({ schoolCode: 'dps', email: 'admin@schooled.test', password: 'SchoolDemo2026' });
+    fixture.detectChanges();
+
+    const academicsLink = [...(fixture.nativeElement as HTMLElement).querySelectorAll('nav[aria-label="Modules"] a')]
+      .find(item => item.textContent?.includes('Academics'));
+    expect(academicsLink?.getAttribute('href')).toBe('/academics');
+
+    await router.navigateByUrl('/academics');
+    await fixture.whenStable();
+    expect(router.url).toBe('/academics');
+    expect(TestBed.inject(Title).getTitle()).toBe('Academics | Schooled');
+
+    await api.login({ schoolCode: 'dps', email: 'teacher@schooled.test', password: 'SchoolDemo2026' });
+    await router.navigateByUrl('/login');
+    await router.navigateByUrl('/academics');
+    expect(router.url).toBe('/access-denied');
+  });
+
+  it('links the mobile menu button to the sidebar and closes on Escape', async () => {
+    const api = TestBed.inject(SESSION_API);
+    await api.login({ schoolCode: 'dps', email: 'admin@schooled.test', password: 'SchoolDemo2026' });
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const button = el.querySelector('button.menu') as HTMLButtonElement;
+    expect(button.getAttribute('aria-controls')).toBe('app-sidebar');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+
+    button.click();
+    fixture.detectChanges();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(el.querySelector('aside#app-sidebar.open')).toBeTruthy();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(el.querySelector('aside#app-sidebar.open')).toBeNull();
   });
 
   it('denies a parent access to admin routes', async () => {

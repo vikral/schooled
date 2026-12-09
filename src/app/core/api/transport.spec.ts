@@ -84,6 +84,12 @@ describe('MockTransportApi', () => {
     )).toMatchObject({ kind: 'parked', banner: expect.stringContaining('School is still in session') });
 
     expect(computeBusState(
+      location('2026-12-01T09:05:00.000Z', 0),
+      transport,
+      new Date('2026-12-01T09:05:00.000Z'),
+    )).toMatchObject({ kind: 'before-afternoon', status: 'Parked', banner: expect.stringContaining('School ends at 2:30 PM') });
+
+    expect(computeBusState(
       location('2026-12-01T00:00:00.000Z', 0),
       transport,
       new Date('2026-12-01T00:00:00.000Z'),

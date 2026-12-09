@@ -14,7 +14,7 @@ const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR',
   template: `
     <header class="dashboard-heading">
       <div>
-        <p>{{ snapshot() ? 'School overview · Data through ' + dateLabel(snapshot()?.asOfDate ?? '') : 'Loading school activity' }}</p>
+        <p>{{ snapshot() ? 'School overview · Data through ' + dateLabel(snapshot()?.asOfDate ?? '') : busy() ? 'Loading school activity' : 'School overview' }}</p>
         <h1>{{ greeting() }}, {{ dataUserName() }}</h1>
       </div>
       <div class="dashboard-actions">

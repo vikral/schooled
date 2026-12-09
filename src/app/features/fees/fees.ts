@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { FEES_API } from '../../core/api/fees';
@@ -69,19 +70,26 @@ export class Fees {
   protected adjustment: 'refund' | 'reverse' = 'refund';
 
   constructor() {
-    this.query = this.route.snapshot.queryParamMap.get('admissionNumber') ?? '';
-    void this.find(1);
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
+      const admissionNumber = params.get('admissionNumber') ?? '';
+      const studentId = params.get('studentId');
+      if (admissionNumber !== this.query || (studentId && studentId !== this.selected()?.id)) {
+        this.selected.set(null);
+      }
+      this.query = admissionNumber;
+      void this.find(1, studentId);
+    });
   }
 
   protected methodLabel(method: PaymentMethod): string { return labels[method]; }
   protected statusLabel(status: FeePayment['status']): string { return status === 'successful' ? 'Paid' : status.replaceAll('_', ' '); }
   protected initials(name: string): string { return name.split(' ').map(word => word[0]).slice(0, 2).join(''); }
 
-  protected find(page: number): Promise<void> {
+  protected find(page: number, requestedId: string | null = null): Promise<void> {
     return this.run(async () => {
       const result = await this.api.students(this.query, page);
       this.students.set(result);
-      const requested = this.selected()?.id ?? this.route.snapshot.queryParamMap.get('studentId');
+      const requested = requestedId ?? this.selected()?.id ?? this.route.snapshot.queryParamMap.get('studentId');
       const match = result.items.find(student => student.id === requested);
       await this.selectStudent(match ?? (this.requiresStudentSelection() && !this.query.trim() ? null : result.items[0] ?? null));
     });

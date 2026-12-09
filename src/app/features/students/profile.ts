@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { classLabel, sectionLabel, STUDENT_API } from '../../core/api/students';
@@ -92,7 +93,8 @@ import { Pagination } from '../../shared/ui/pagination';
 })
 export class StudentProfile {
   private readonly api = inject(STUDENT_API);
-  private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
+  private readonly route = inject(ActivatedRoute);
+  private id = this.route.snapshot.paramMap.get('id') ?? '';
   protected readonly busy = signal(false);
   protected readonly failed = signal(false);
   protected readonly details = signal<StudentDetails | null>(null);
@@ -107,7 +109,17 @@ export class StudentProfile {
   protected grade = 1;
   protected section = 1;
 
-  constructor() { void this.load(); }
+  constructor() {
+    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(params => {
+      const nextId = params.get('id') ?? '';
+      if (nextId === this.id && this.details()) return;
+      this.id = nextId;
+      this.documentPage.set(1);
+      this.message.set('');
+      this.error.set('');
+      void this.load();
+    });
+  }
 
   protected async load(): Promise<void> {
     this.busy.set(true);

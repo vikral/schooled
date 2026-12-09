@@ -1,8 +1,9 @@
 import { Component, computed, inject, OnDestroy, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { PARENT_API } from '../../core/api/parent';
 import type { Child } from '../../core/api/parent';
-import { TRANSPORT_API } from '../../core/api/transport';
+import { formatSchoolTime, TRANSPORT_API } from '../../core/api/transport';
 import type { BusLocationSnapshot, StudentTransport } from '../../core/api/transport';
 import { BusMap } from './bus-map';
 
@@ -30,6 +31,12 @@ export class Transport implements OnDestroy {
   protected readonly updatedLabel = signal('');
 
   constructor() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
+      const requested = params.get('studentId');
+      if (requested && requested !== this.studentId() && this.children().some(child => child.id === requested)) {
+        void this.selectStudent(requested);
+      }
+    });
     void this.loadChildren();
     this.ageTimer = setInterval(() => this.updateAge(), 1_000);
   }
@@ -51,10 +58,7 @@ export class Transport implements OnDestroy {
     else void this.loadChildren();
   }
 
-  protected formatTime(value: string): string {
-    const [hours, minutes] = value.split(':').map(Number);
-    return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours >= 12 ? 'PM' : 'AM'}`;
-  }
+  protected readonly formatTime = formatSchoolTime;
 
   protected initials(name: string): string {
     return name.split(' ').map(part => part[0]).slice(0, 2).join('').toUpperCase();

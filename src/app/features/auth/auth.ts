@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { roleHomes } from '../../core/access';
+import { roleHomes, safeInternalUrl } from '../../core/access';
 import { roles, SESSION_API } from '../../core/api/session';
 import type { Role, SchoolBrand } from '../../core/api/session';
 
@@ -154,7 +154,8 @@ export class Auth {
         this.message.set('Password updated. Return to sign in.');
       } else {
         const session = await this.api.login({ schoolCode: this.schoolCode, email: this.email, password: this.password });
-        await this.router.navigateByUrl(roleHomes[session.role]);
+        const returnUrl = safeInternalUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
+        await this.router.navigateByUrl(returnUrl ?? roleHomes[session.role]);
       }
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Something went wrong. Try again.');

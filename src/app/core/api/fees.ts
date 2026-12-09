@@ -1,4 +1,5 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
+import { MockSchoolBridge } from './school-data';
 import { SESSION_API } from './session';
 import { paginate } from './pagination';
 import type { Page } from './pagination';
@@ -75,7 +76,7 @@ export interface FeeSettings {
 }
 export type Identified<T> = T & { id: string };
 export interface FeesApi {
-  students(q: string, page: number, className?: string): Promise<Page<FeeStudent>>;
+  students(q: string, page: number, className?: string, pageSize?: number): Promise<Page<FeeStudent>>;
   dues(studentId: string, page: number, overdueOnly?: boolean): Promise<Page<FeeDue>>;
   defaulters(page: number): Promise<Page<FeeDefaulter>>;
   overview(): Promise<FeeOverview>;
@@ -87,7 +88,7 @@ export interface FeesApi {
   reverse(paymentId: string, reason: string, key: string): Promise<FeeAdjustment>;
   checkout(studentId: string, amountPaise: number, key: string): Promise<FeeCheckout>;
   completeCheckout(id: string, outcome: Exclude<CheckoutStatus, 'pending'>, key: string): Promise<FeeCheckout>;
-  settings<K extends FeeResource>(resource: K, page: number): Promise<Page<Identified<FeeSettings[K]>>>;
+  settings<K extends FeeResource>(resource: K, page: number, pageSize?: number): Promise<Page<Identified<FeeSettings[K]>>>;
   save<K extends FeeResource>(resource: K, input: FeeSettings[K], id?: string): Promise<Identified<FeeSettings[K]>>;
 }
 
@@ -96,7 +97,7 @@ const workers: readonly Role[] = ['admin', 'accountant'];
 const readers: readonly Role[] = ['admin', 'accountant', 'parent'];
 type DuesRow = Omit<FeeDue, 'status' | 'balancePaise'> & { paidPaise: number; installmentId?: string };
 type SchoolFees = {
-  students: readonly FeeStudent[];
+  students: FeeStudent[];
   dues: DuesRow[];
   payments: FeePayment[];
   adjustments: FeeAdjustment[];
@@ -114,16 +115,17 @@ const validatePaise = (amount: number) => {
 @Injectable()
 export class MockFeesApi implements FeesApi {
   private readonly session = inject(SESSION_API);
+  private readonly bridge = inject(MockSchoolBridge, { optional: true });
   private readonly schools = new Map<string, SchoolFees>();
 
-  async students(q: string, page: number, className?: string): Promise<Page<FeeStudent>> {
+  async students(q: string, page: number, className?: string, pageSize?: number): Promise<Page<FeeStudent>> {
     const [user, school] = await this.scope(readers);
     const term = q.trim().toLowerCase();
     return paginate(school.students.filter(student =>
       this.canRead(user, school, student.id) &&
       (!className || student.classLabel.startsWith(`${className}-`)) &&
       `${student.name} ${student.admissionNumber}`.toLowerCase().includes(term),
-    ), page, className ? 100 : 8);
+    ), page, pageSize ?? (className ? 100 : 8));
   }
 
   async dues(studentId: string, page: number, overdueOnly = false): Promise<Page<FeeDue>> {
@@ -291,9 +293,9 @@ export class MockFeesApi implements FeesApi {
     });
   }
 
-  async settings<K extends FeeResource>(resource: K, page: number): Promise<Page<Identified<FeeSettings[K]>>> {
+  async settings<K extends FeeResource>(resource: K, page: number, pageSize = 8): Promise<Page<Identified<FeeSettings[K]>>> {
     const [, school] = await this.scope(workers);
-    return paginate(school.settings[resource].map(row => structuredClone(row)), page, 8);
+    return paginate(school.settings[resource].map(row => structuredClone(row)), page, pageSize);
   }
 
   async save<K extends FeeResource>(resource: K, input: FeeSettings[K], recordId?: string): Promise<Identified<FeeSettings[K]>> {
@@ -335,7 +337,49 @@ export class MockFeesApi implements FeesApi {
       school = this.seed(user.school_id);
       this.schools.set(user.school_id, school);
     }
+    this.syncStudents(user.school_id, school);
     return [user, school];
+  }
+
+  private syncStudents(schoolId: string, school: SchoolFees): void {
+    if (!this.bridge) return;
+    const known = new Set(school.students.map(student => student.id));
+    for (const added of this.bridge.getAddedStudents(schoolId)) {
+      if (known.has(added.id)) continue;
+      const student: FeeStudent = {
+        id: added.id,
+        name: added.name,
+        admissionNumber: added.admissionNumber,
+        classLabel: added.classLabel,
+        guardian: added.guardian,
+        admissionDate: added.admissionDate,
+      };
+      school.students.push(student);
+      known.add(student.id);
+      for (const structure of school.settings['fee-structures']) {
+        if (!student.classLabel.startsWith(structure.classId + '-')) continue;
+        for (const installment of school.settings.installments) {
+          if (installment.structureId !== structure.id || installment.dueDate < student.admissionDate) continue;
+          school.dues.push({
+            id: id(),
+            installmentId: installment.id,
+            studentId: student.id,
+            head: 'Tuition fee',
+            dueDate: installment.dueDate,
+            amountPaise: installment.amountPaise,
+            concessionPaise: 0,
+            finePaise: 0,
+            paidPaise: 0,
+          });
+        }
+      }
+    }
+    for (const student of school.students) {
+      const nextClass = this.bridge.getStudentClass(schoolId, student.id);
+      if (nextClass) student.classLabel = nextClass;
+      const nextGuardian = this.bridge.getStudentGuardian(schoolId, student.id);
+      if (nextGuardian) student.guardian = nextGuardian;
+    }
   }
 
   private canRead(user: Session, school: SchoolFees, studentId: string): boolean {

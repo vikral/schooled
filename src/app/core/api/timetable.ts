@@ -1,4 +1,5 @@
 import { inject, Injectable, InjectionToken } from '@angular/core';
+import { MockSchoolBridge } from './school-data';
 import { SESSION_API } from './session';
 import { paginate } from './pagination';
 import type { Page } from './pagination';
@@ -36,14 +37,19 @@ const overlaps = (a: SlotInput, b: SlotInput) => a.startTime < b.endTime && b.st
 @Injectable()
 export class MockTimetableApi implements TimetableApi {
   private readonly session = inject(SESSION_API);
+  private readonly bridge = inject(MockSchoolBridge, { optional: true });
   private readonly data = new Map<string, Store>();
 
   async choices(): Promise<TimetableChoices> {
     const { user } = await this.context();
-    return structuredClone(user.school_id !== fixtureSchool ? { sections: [], teachers: [], subjects: [] } : {
-      sections: user.role === 'parent' ? catalog.sections.filter(row => linked.includes(row.id)) : catalog.sections,
-      teachers: catalog.teachers,
-      subjects: catalog.subjects,
+    const schoolCatalog = this.schoolCatalog(user.school_id);
+    if (!schoolCatalog.sections.length && user.school_id !== fixtureSchool) {
+      return { sections: [], teachers: [], subjects: [] };
+    }
+    return structuredClone({
+      sections: user.role === 'parent' ? schoolCatalog.sections.filter(row => linked.includes(row.id)) : schoolCatalog.sections,
+      teachers: schoolCatalog.teachers,
+      subjects: schoolCatalog.subjects,
       ownTeacherId: user.role === 'teacher' ? teacher : undefined,
     });
   }
@@ -70,8 +76,9 @@ export class MockTimetableApi implements TimetableApi {
 
   async saveSlot(input: SlotInput, edit?: Edit): Promise<Slot> {
     const { user, store } = await this.context(true);
-    if (user.school_id !== fixtureSchool || !catalog.sections.some(row => row.id === input.sectionId) ||
-      !catalog.teachers.some(row => row.id === input.teacherId) || !catalog.subjects.some(row => row.id === input.subjectId)) {
+    const schoolCatalog = this.schoolCatalog(user.school_id);
+    if (!schoolCatalog.sections.some(row => row.id === input.sectionId) ||
+      !schoolCatalog.teachers.some(row => row.id === input.teacherId) || !schoolCatalog.subjects.some(row => row.id === input.subjectId)) {
       throw new Error('Choose a class, teacher and subject from this school.');
     }
     const validTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -86,11 +93,12 @@ export class MockTimetableApi implements TimetableApi {
 
   async saveSubstitution(input: SubstitutionInput, edit?: Edit): Promise<Substitution> {
     const { user, store } = await this.context(true);
+    const schoolCatalog = this.schoolCatalog(user.school_id);
     const slot = store.slots.find(row => row.id === input.slotId);
     const date = new Date(input.date + 'T00:00:00Z');
     if (!slot || Number.isNaN(date.valueOf()) || date.toISOString().slice(0, 10) !== input.date ||
       weekdays[(date.getUTCDay() + 6) % 7] !== slot.weekday) throw new Error('Choose a date that falls on the selected period’s weekday.');
-    if (input.teacherId === slot.teacherId || !catalog.teachers.some(row => row.id === input.teacherId) || !input.reason.trim()) {
+    if (input.teacherId === slot.teacherId || !schoolCatalog.teachers.some(row => row.id === input.teacherId) || !input.reason.trim()) {
       throw new Error('Choose a different teacher from this school and enter a reason.');
     }
     if (store.substitutions.some(row => row.id !== edit?.id && row.slotId === slot.id && row.date === input.date)) throw new Error('A substitution already exists for this period and date.');
@@ -119,6 +127,33 @@ export class MockTimetableApi implements TimetableApi {
       this.data.set(user.school_id, store);
     }
     return { user, store };
+  }
+
+  private schoolCatalog(schoolId: string): TimetableChoices {
+    const base: TimetableChoices = schoolId === fixtureSchool
+      ? { sections: [...catalog.sections], teachers: [...catalog.teachers], subjects: [...catalog.subjects] }
+      : { sections: [], teachers: [], subjects: [] };
+    const synced = this.bridge?.getAcademics(schoolId);
+    if (synced) {
+      const sectionMap = new Map(base.sections.map(row => [row.id, row]));
+      for (const row of synced.sections) sectionMap.set(row.id, { id: row.id, label: row.label });
+      base.sections = [...sectionMap.values()];
+
+      const subjectMap = new Map(base.subjects.map(row => [row.id, row]));
+      for (const row of synced.subjects) subjectMap.set(row.id, { id: row.id, label: row.name });
+      base.subjects = [...subjectMap.values()];
+    }
+    const staffTeachers = this.bridge?.getStaffTeachers(schoolId) ?? [];
+    if (staffTeachers.length) {
+      const seenLabels = new Set(base.teachers.map(row => row.label.toLowerCase()));
+      for (const staff of staffTeachers) {
+        if (!seenLabels.has(staff.label.toLowerCase())) {
+          base.teachers.push(staff);
+          seenLabels.add(staff.label.toLowerCase());
+        }
+      }
+    }
+    return base;
   }
 
   private fixture(): Slot[] {

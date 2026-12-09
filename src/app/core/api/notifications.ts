@@ -24,7 +24,7 @@ export interface SchoolNotification extends Omit<NotificationDraft, 'scheduledAt
   status: NotificationStatus;
 }
 
-interface NotificationRecord extends Omit<SchoolNotification, 'status'> {}
+type NotificationRecord = Omit<SchoolNotification, 'status'>;
 
 export interface NotificationsApi {
   inbox(page: number): Promise<Page<SchoolNotification>>;
