@@ -187,7 +187,7 @@
                 <label>Grading scheme<select name="scheme" [(ngModel)]="schemeId">
                   @for (scheme of availableSchemes(); track scheme.id) { <option [value]="scheme.id">{{ scheme.name }}</option> }
                 </select></label>
-                <button class="primary" type="submit" [disabled]="busy() || !sectionId || !schemeId">Publish report cards</button>
+                <button class="primary" type="submit" [disabled]="busy() || !examId() || !sectionId || !schemeId">Publish report cards</button>
                 <button type="button" (click)="publishing = false">Cancel</button>
               </form>
             </section>

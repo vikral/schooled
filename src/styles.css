@@ -208,8 +208,8 @@ main input:not([type='checkbox']):not([type='radio']):not([type='file']):focus, 
 .student small { color: #8a90a0; }
 .status { justify-self: start; border-radius: 999px; padding: 5px 9px; font-weight: 700; }
 .status.paid { background: #dff4e9; color: #25725a; }
-.status.due { background: #f8edcf; color: #94691d; }
-.status.overdue { background: #fbe9e4; color: #a14e3a; }
+.status.due, .status.partially-refunded { background: #f8edcf; color: #94691d; }
+.status.overdue, .status.refunded, .status.reversed { background: #fbe9e4; color: #a14e3a; }
 .today-card { min-height: 330px; }
 .timeline { display: grid; gap: 16px; margin-top: 18px; }
 .timeline > div { display: grid; grid-template-columns: 9px 1fr; gap: 10px; }
@@ -304,10 +304,11 @@ main input:not([type='checkbox']):not([type='radio']):not([type='file']):focus, 
 .directory-filters label, .fee-pay label, .fee-adjustment label, .filters label { color: #4c5870; font-size: .82rem; font-weight: 600; }
 .admission-list li { border-color: var(--color-line); }
 .topbar { background: var(--surface-bg); }
-:focus-visible { outline: 3px solid color-mix(in srgb, var(--color-accent), transparent 58%); outline-offset: 2px; }
+.drawer-backdrop { display: none; }
 :focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
 @media (max-width: 720px) {
   .workspace { display: block; }
+  .drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 9; border: 0; border-radius: 0; padding: 0; background: rgba(18, 23, 43, .45); }
   .workspace aside { position: fixed; z-index: 10; inset: 0 auto 0 0; width: min(290px, 85vw); height: 100dvh; display: none; border-right: 0; border-bottom: 1px solid var(--color-line); }
   .workspace aside.open { display: flex; }
   .menu { display: inline-block; }
@@ -341,4 +342,12 @@ main input:not([type='checkbox']):not([type='radio']):not([type='file']):focus, 
   .dashboard-actions .collect-button { padding-inline: 10px; }
   .pagination-actions { width: 100%; }
   .pagination-actions button { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe, TitleCasePipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { ATTENDANCE_API, schoolToday } from '../../core/api/attendance';
@@ -54,7 +55,16 @@ export class Attendance {
   protected readonly absentCount = computed(() => this.roster().filter(student => student.status === 'absent').length);
   private loadVersion = 0;
 
-  constructor() { void this.initialize(); }
+  constructor() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
+      if (!this.loaded() || this.session()?.role !== 'parent') return;
+      const requested = params.get('studentId');
+      if (requested && requested !== this.studentId() && this.children().some(child => child.id === requested)) {
+        this.changeStudent(requested);
+      }
+    });
+    void this.initialize();
+  }
 
   protected async initialize(): Promise<void> {
     this.busy.set(true);

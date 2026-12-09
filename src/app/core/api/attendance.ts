@@ -1,6 +1,7 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { paginate } from './pagination';
 import type { Page } from './pagination';
+import { MockSchoolBridge } from './school-data';
 import { SESSION_API } from './session';
 import type { Session } from './session';
 
@@ -87,6 +88,7 @@ const selectRecords = <T extends { date: string; sectionId: string }>(records: r
 @Injectable()
 export class MockAttendanceApi implements AttendanceApi {
   private readonly session = inject(SESSION_API);
+  private readonly bridge = inject(MockSchoolBridge, { optional: true });
   private readonly records = new Map<string, AttendanceRecord>();
   private readonly notices = new Map<string, AbsenceAlert>();
 
@@ -210,12 +212,28 @@ export class MockAttendanceApi implements AttendanceApi {
   }
 
   private scope(actor: Session): readonly AttendanceSection[] {
-    if (actor.school_id !== PRIMARY_TENANT) return [];
-    if (actor.role === 'teacher') return sections.filter(section => section.id === teacherSectionId);
-    if (actor.role === 'parent') return sections.filter(section =>
+    if (actor.school_id !== PRIMARY_TENANT && !this.bridge?.getAcademics(actor.school_id)) return [];
+    const synced = this.bridge?.getAcademics(actor.school_id);
+    const mergedMap = new Map<string, AttendanceSection>(
+      actor.school_id === PRIMARY_TENANT ? sections.map(section => [section.id, section]) : [],
+    );
+    if (synced) {
+      for (const section of synced.sections) {
+        if (!mergedMap.has(section.id)) mergedMap.set(section.id, { id: section.id, label: section.label });
+      }
+    }
+    const merged = [...mergedMap.values()];
+    if (actor.role === 'teacher') {
+      const assigned = new Set<string>(actor.school_id === PRIMARY_TENANT ? [teacherSectionId] : []);
+      for (const row of synced?.assignments ?? []) {
+        if (row.teacherId === '00000000-0000-4000-8007-000000000001') assigned.add(row.sectionId);
+      }
+      return merged.filter(section => assigned.has(section.id));
+    }
+    if (actor.role === 'parent') return merged.filter(section =>
       students.some(student => parentLinks.has(student.id) && student.sectionId === section.id),
     );
-    return sections;
+    return merged;
   }
 
   private async actor(): Promise<Session> {

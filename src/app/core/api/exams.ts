@@ -1,6 +1,7 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { paginate } from './pagination';
 import type { Page } from './pagination';
+import { MockSchoolBridge } from './school-data';
 import { SESSION_API } from './session';
 import type { Session } from './session';
 
@@ -70,6 +71,7 @@ interface ExamState {
 @Injectable()
 export class MockExamsApi implements ExamsApi {
   private readonly session = inject(SESSION_API);
+  private readonly bridge = inject(MockSchoolBridge, { optional: true });
   private readonly states = new Map<string, ExamState>();
 
   async setup(): Promise<ExamSetup> {
@@ -241,15 +243,51 @@ export class MockExamsApi implements ExamsApi {
 
   private visibleCards(actor: Session): ReportCard[] {
     const allowed = actor.role === 'parent' ? children : actor.role === 'teacher' ? this.roster(teacherClass) : demoRoster;
-    return [...this.state(actor).cards.values()].filter(card => allowed.some(student => student.id === card.studentId));
+    return [...this.state(actor).cards.values()]
+      .filter(card => allowed.some(student => student.id === card.studentId))
+      .map(card => ({ ...card, schoolName: actor.schoolName }));
   }
   private sections(actor: Session): readonly ExamSection[] {
-    if (actor.school_id !== tenant || actor.role === 'parent') return [];
-    return actor.role === 'teacher' ? demoSections.slice(0, 1) : demoSections;
+    const synced = this.bridge?.getAcademics(actor.school_id);
+    if ((actor.school_id !== tenant && !synced) || actor.role === 'parent') return [];
+    const mergedMap = new Map<string, ExamSection>(
+      actor.school_id === tenant ? demoSections.map(section => [section.id, section]) : [],
+    );
+    if (synced) {
+      for (const section of synced.sections) {
+        if (!mergedMap.has(section.id)) mergedMap.set(section.id, { id: section.id, name: section.label });
+      }
+    }
+    const merged = [...mergedMap.values()];
+    if (actor.role === 'teacher') {
+      const assigned = new Set<string>(actor.school_id === tenant ? [teacherClass] : []);
+      for (const row of synced?.assignments ?? []) {
+        if (row.teacherId === '00000000-0000-4000-8007-000000000001') assigned.add(row.sectionId);
+      }
+      return merged.filter(section => assigned.has(section.id));
+    }
+    return merged;
   }
   private subjects(actor: Session): readonly ExamSubject[] {
-    if (actor.school_id !== tenant || actor.role === 'parent') return [];
-    return actor.role === 'teacher' ? subjects.slice(0, 1) : subjects;
+    const synced = this.bridge?.getAcademics(actor.school_id);
+    if ((actor.school_id !== tenant && !synced) || actor.role === 'parent') return [];
+    const mergedMap = new Map<string, ExamSubject>(
+      actor.school_id === tenant ? subjects.map(subject => [subject.id, subject]) : [],
+    );
+    if (synced) {
+      for (const subject of synced.subjects) {
+        mergedMap.set(subject.id, { id: subject.id, name: subject.name });
+      }
+    }
+    const merged = [...mergedMap.values()];
+    if (actor.role === 'teacher') {
+      const assigned = new Set<string>(actor.school_id === tenant ? [subjects[0].id] : []);
+      for (const row of synced?.assignments ?? []) {
+        if (row.teacherId === '00000000-0000-4000-8007-000000000001') assigned.add(row.subjectId);
+      }
+      return merged.filter(subject => assigned.has(subject.id));
+    }
+    return merged;
   }
   private roster(sectionId: string): ExamStudent[] { return demoRoster.filter(student => student.sectionId === sectionId); }
   private key(examId: string, studentId: string, subjectId: string): string { return [examId, studentId, subjectId].join('/'); }

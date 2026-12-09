@@ -171,17 +171,27 @@ export class FeeSettingsView {
     try {
       const [data, students, structures] = await Promise.all([
         this.api.settings(resource, page),
-        resource === 'concessions' || resource === 'reminders' ? this.api.students('', 1) : null,
-        resource === 'installments' ? this.api.settings('fee-structures', 1) : null,
+        resource === 'concessions' || resource === 'reminders' ? this.loadAll(current => this.api.students('', current, undefined, 100)) : null,
+        resource === 'installments' ? this.loadAll(current => this.api.settings('fee-structures', current, 100)) : null,
       ]);
       if (version !== this.version) return;
       this.data.set(data);
-      this.students.set(students?.items ?? []);
-      this.structures.set(structures?.items ?? []);
+      this.students.set(students ?? []);
+      this.structures.set(structures ?? []);
     } catch (error) {
       if (version === this.version) this.error.set(error instanceof Error ? error.message : 'Could not load fee settings.');
     } finally {
       if (version === this.version) this.busy.set(false);
     }
+  }
+
+  private async loadAll<T>(fetchPage: (page: number) => Promise<Page<T>>): Promise<T[]> {
+    const first = await fetchPage(1);
+    const totalPages = Math.ceil(first.pagination.total / first.pagination.pageSize);
+    if (totalPages <= 1) return [...first.items];
+    const rest = await Promise.all(
+      Array.from({ length: totalPages - 1 }, (_, index) => fetchPage(index + 2)),
+    );
+    return [...first.items, ...rest.flatMap(result => result.items)];
   }
 }

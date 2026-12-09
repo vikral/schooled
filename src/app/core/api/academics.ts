@@ -1,6 +1,7 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { paginate } from './pagination';
 import type { Page } from './pagination';
+import { MockSchoolBridge } from './school-data';
 import { SESSION_API } from './session';
 
 interface Year { name: string; startDate: string; endDate: string; active: boolean }
@@ -12,6 +13,7 @@ export interface AcademicInputs {
   years: Year;
   classes: SchoolClass;
   sections: Section;
+  
   subjects: Subject;
   assignments: Assignment;
 }
@@ -83,12 +85,13 @@ function choices(store: Store, school: string): AcademicChoices {
 @Injectable()
 export class MockAcademicsApi implements AcademicsApi {
   private readonly session = inject(SESSION_API);
+  private readonly bridge = inject(MockSchoolBridge, { optional: true });
   private readonly schools = new Map<string, Store>();
 
   async list<K extends AcademicKind>(kind: K, page: number, term: string): Promise<Page<AcademicRecord<K>>> {
     const { store, school } = await this.context();
     const query = term.trim().toLowerCase();
-    const allChoices = Object.values(choices(store, school)).flat();
+    const allChoices = Object.values(this.buildChoices(store, school)).flat();
     const matching = store[kind].filter(row => Object.values(row).some(value =>
       String(allChoices.find(option => option.id === value)?.label ?? value).toLowerCase().includes(query),
     ));
@@ -102,7 +105,7 @@ export class MockAcademicsApi implements AcademicsApi {
 
   async choices(): Promise<AcademicChoices> {
     const { store, school } = await this.context();
-    return choices(store, school);
+    return this.buildChoices(store, school);
   }
 
   async save<K extends AcademicKind>(kind: K, input: AcademicInputs[K], edit?: { id: string; version: number }): Promise<AcademicRecord<K>> {
@@ -120,6 +123,7 @@ export class MockAcademicsApi implements AcademicsApi {
         : year,
       );
     }
+    this.syncBridge(school, store);
     return structuredClone(row);
   }
 
@@ -131,8 +135,36 @@ export class MockAcademicsApi implements AcademicsApi {
     if (!store) {
       store = fixture(user.school_id);
       this.schools.set(user.school_id, store);
+      this.syncBridge(user.school_id, store);
     }
     return { school: user.school_id, store };
+  }
+
+  private teacherChoices(school: string): AcademicChoice[] {
+    const base = teachers(school);
+    const staff = this.bridge?.getStaffTeachers(school) ?? [];
+    const seen = new Set(base.map(row => row.label.toLowerCase()));
+    return [...base, ...staff.filter(row => !seen.has(row.label.toLowerCase()))];
+  }
+
+  private buildChoices(store: Store, school: string): AcademicChoices {
+    const built = choices(store, school);
+    built.teachers = this.teacherChoices(school);
+    return built;
+  }
+
+  private syncBridge(school: string, store: Store): void {
+    const built = choices(store, school);
+    this.bridge?.setAcademics(school, {
+      sections: built.sections,
+      subjects: store.subjects.map(row => ({ id: row.id, name: row.name, code: row.code })),
+      assignments: store.assignments.map(row => ({
+        teacherId: row.teacherId,
+        subjectId: row.subjectId,
+        sectionId: row.sectionId,
+        yearId: row.yearId,
+      })),
+    });
   }
 
   private validate<K extends AcademicKind>(kind: K, input: AcademicInputs[K], store: Store, school: string, id?: string): void {
@@ -167,7 +199,7 @@ export class MockAcademicsApi implements AcademicsApi {
       case 'assignments': {
         const a = input as Assignment;
         const section = store.sections.find(row => row.id === a.sectionId);
-        if (!teachers(school).some(row => row.id === a.teacherId) || !store.subjects.some(row => row.id === a.subjectId) || !section || !store.classes.some(row => row.id === section.classId && row.yearId === a.yearId)) throw new Error('Choose a teacher, subject and section in the selected school year.');
+        if (!this.teacherChoices(school).some(row => row.id === a.teacherId) || !store.subjects.some(row => row.id === a.subjectId) || !section || !store.classes.some(row => row.id === section.classId && row.yearId === a.yearId)) throw new Error('Choose a teacher, subject and section in the selected school year.');
         if (store.assignments.some(row => row.id !== id && row.subjectId === a.subjectId && row.sectionId === a.sectionId)) throw new Error('This subject already has a teacher for the selected section.');
       }
     }

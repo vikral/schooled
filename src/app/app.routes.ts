@@ -7,6 +7,7 @@ const screens: Record<string, Route['loadComponent']> = {
   dashboard: () => import('./features/dashboard/dashboard').then(m => m.Dashboard),
   notifications: () => import('./features/notifications/notifications').then(m => m.Notifications),
   students: () => import('./features/students/students').then(m => m.Students),
+  'students/admissions': () => import('./features/students/admissions').then(m => m.Admissions),
   academics: () => import('./features/academics/academics').then(m => m.Academics),
   fees: () => import('./features/fees/fees').then(m => m.Fees),
   transport: () => import('./features/transport/transport').then(m => m.Transport),
@@ -20,12 +21,11 @@ const screens: Record<string, Route['loadComponent']> = {
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'login' },
-  { path: 'login', loadComponent: auth, data: { mode: 'login' } },
-  { path: 'forgot-password', loadComponent: auth, data: { mode: 'forgot' } },
-  { path: 'reset-password', loadComponent: auth, data: { mode: 'reset' } },
-  { path: 'students/admissions', loadComponent: () => import('./features/students/admissions').then(m => m.Admissions), canActivate: [allowRoles(['admin'])] },
-  { path: 'students/import', loadComponent: () => import('./features/students/import').then(m => m.StudentImport), canActivate: [allowRoles(['admin'])] },
-  { path: 'students/:id', loadComponent: () => import('./features/students/profile').then(m => m.StudentProfile), canActivate: [allowRoles(['admin'])] },
+  { path: 'login', loadComponent: auth, data: { mode: 'login', title: 'Sign in' } },
+  { path: 'forgot-password', loadComponent: auth, data: { mode: 'forgot', title: 'Forgot password' } },
+  { path: 'reset-password', loadComponent: auth, data: { mode: 'reset', title: 'Reset password' } },
+  { path: 'students/import', loadComponent: () => import('./features/students/import').then(m => m.StudentImport), canActivate: [allowRoles(['admin'])], data: { title: 'Import students' } },
+  { path: 'students/:id', loadComponent: () => import('./features/students/profile').then(m => m.StudentProfile), canActivate: [allowRoles(['admin'])], data: { title: 'Student profile' } },
   ...sections.map(item => ({
     path: item.path,
     loadComponent: screens[item.path] ?? workspace,

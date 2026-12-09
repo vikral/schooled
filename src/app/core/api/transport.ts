@@ -227,18 +227,18 @@ export function computeBusState(
       banner: `On the way. Arriving at ${transport.pickupStop.name} in ~${etaMinutes} min.`,
     };
   }
-  if (minute >= schoolStart && minute < departure && location.speed <= 0) {
-    return {
-      kind: 'parked',
-      status: 'Parked',
-      banner: `School is still in session. School ends at ${formatSchoolTime(schedule.schoolEndTime)} and the bus will leave at ${formatSchoolTime(schedule.busDepartureTime)}. Please check back later.`,
-    };
-  }
   if (minute >= schoolEnd && minute < departure) {
     return {
       kind: 'before-afternoon',
       status: 'Parked',
       banner: `School ends at ${formatSchoolTime(schedule.schoolEndTime)}. The bus will leave at ${formatSchoolTime(schedule.busDepartureTime)}.`,
+    };
+  }
+  if (minute >= schoolStart && minute < departure && location.speed <= 0) {
+    return {
+      kind: 'parked',
+      status: 'Parked',
+      banner: `School is still in session. School ends at ${formatSchoolTime(schedule.schoolEndTime)} and the bus will leave at ${formatSchoolTime(schedule.busDepartureTime)}. Please check back later.`,
     };
   }
   if (minute >= dropTime) {

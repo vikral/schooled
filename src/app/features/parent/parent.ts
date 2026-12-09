@@ -14,7 +14,7 @@ const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR
   imports: [FormsModule, RouterLink],
   template: `
     <section class="family">
-      <header><p>Parent portal</p><h1>{{ name }}</h1></header>
+      <header><p>Parent portal</p><h1>{{ name() }}</h1></header>
       @if (busy()) { <p class="surface" role="status">Loading family workspace…</p> }
       @if (error()) { <p role="alert" class="error">{{ error() }}</p><button type="button" (click)="load()" [disabled]="busy()">Retry</button> }
       @if (child(); as active) {
@@ -39,9 +39,12 @@ const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR
           <a class="surface" routerLink="/fees" [queryParams]="{ studentId: active.id }">Fees and payments</a>
           <a class="surface" routerLink="/attendance" [queryParams]="{ studentId: active.id }">Attendance</a>
           <a class="surface" routerLink="/exams" [queryParams]="{ studentId: active.id }">Results</a>
+          <a class="surface" routerLink="/timetable">Timetable</a>
+          <a class="surface" routerLink="/transport" [queryParams]="{ studentId: active.id }">School transport</a>
           <a class="surface" routerLink="/notices">Notices and circulars</a>
         </nav>
-        <section class="surface"><h2>Notices</h2>
+        <section class="surface">
+          <div class="notices-header"><h2>Notices</h2><a routerLink="/notices">View all</a></div>
           <ul class="admission-list">
             @for (notice of notices(); track notice.id) { <li>{{ notice.title }}</li> }
             @empty { <li>No recent notices.</li> }
@@ -71,6 +74,7 @@ const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR
     .child select { min-height: 44px; border: 1px solid var(--color-line); border-radius: 8px; padding-inline: 8px; margin-bottom: 12px; }
     .family-links { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
     .family-links a { padding: 14px; font-weight: 600; }
+    .notices-header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
     .contact, .contact label { display: grid; gap: 8px; }
     .contact { margin-top: 12px; }
     .balance { padding: 20px; border-radius: 16px; color: white; background: var(--color-ink); }
@@ -82,8 +86,9 @@ export class ParentPortal {
   private readonly api = inject(PARENT_API);
   private readonly fees = inject(FEES_API);
   private readonly noticeApi = inject(NOTICES_API);
+  private readonly session = inject(SESSION_API);
   private feeRequest = 0;
-  protected readonly name = inject(SESSION_API).current()?.displayName ?? 'Parent';
+  protected readonly name = computed(() => this.contact()?.name || (this.session.current()?.displayName ?? 'Parent'));
   protected readonly children = signal<readonly Child[]>([]);
   protected readonly childId = signal('');
   protected readonly child = computed(() => this.children().find(row => row.id === this.childId()));

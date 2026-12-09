@@ -36,12 +36,13 @@ const initialMapping = () => ({ name: -1, admissionNumber: -1, grade: -1, sectio
           </ol>
           <div class="table-scroll">
             <table class="directory-table import-format">
-              <thead><tr><th>Column heading</th><th>Example value</th><th>Rules</th></tr></thead>
+              <caption class="sr-only">Required student import columns and format rules</caption>
+              <thead><tr><th scope="col">Column heading</th><th scope="col">Example value</th><th scope="col">Rules</th></tr></thead>
               <tbody>
-                <tr><th>Student name</th><td>Aarav Sharma</td><td>Required; full name</td></tr>
-                <tr><th>Admission number</th><td>DPS-2026-0301</td><td>Required; unique in this school</td></tr>
-                <tr><th>Class</th><td>8</td><td>Whole number from 1 to 12</td></tr>
-                <tr><th>Section</th><td>C</td><td>A, B, or C</td></tr>
+                <tr><th scope="row">Student name</th><td>Aarav Sharma</td><td>Required; full name</td></tr>
+                <tr><th scope="row">Admission number</th><td>DPS-2026-0301</td><td>Required; unique in this school</td></tr>
+                <tr><th scope="row">Class</th><td>8</td><td>Whole number from 1 to 12</td></tr>
+                <tr><th scope="row">Section</th><td>C</td><td>A, B, or C</td></tr>
               </tbody>
             </table>
           </div>

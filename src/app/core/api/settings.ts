@@ -1,6 +1,7 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { paginate } from './pagination';
 import type { Page } from './pagination';
+import { MockSchoolBridge } from './school-data';
 import { roles, SESSION_API } from './session';
 import type { Role } from './session';
 
@@ -26,6 +27,7 @@ const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 @Injectable()
 export class MockSettingsApi implements SettingsApi {
   private readonly session = inject(SESSION_API);
+  private readonly bridge = inject(MockSchoolBridge, { optional: true });
   private readonly schools = new Map<string, SettingsData>();
 
   async profile() { return { ...(await this.data()).profile }; }
@@ -48,6 +50,13 @@ export class MockSettingsApi implements SettingsApi {
     const rows = [...data.users.filter(row => row.id !== user.id), { ...user, id: user.id || crypto.randomUUID(), email: normalized }];
     if (!rows.some(row => row.role === 'admin' && row.status === 'active')) throw new Error('Keep at least one active administrator.');
     data.users = rows;
+    const schoolId = this.session.current()?.school_id;
+    if (schoolId) {
+      this.bridge?.setStaffTeachers(
+        schoolId,
+        rows.filter(row => row.role === 'teacher' && row.status === 'active').map(row => ({ id: row.id, label: row.name.trim() })),
+      );
+    }
   }
 
   async saveTemplate(template: NotificationTemplate): Promise<void> {
